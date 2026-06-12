@@ -1,0 +1,7 @@
+{
+    "sampling_rate": 100,
+    "beat_length": 300,
+    "rpeak_centered": true,
+    "normalization": "zscore",
+    "bandpass_filter": [0.5, 40]
+}

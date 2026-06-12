@@ -1,0 +1,370 @@
+/* ══════════════════════════════════════════════════════
+   ECGViewer.css — Scrollable Window View
+   ══════════════════════════════════════════════════════ */
+
+.ecg-viewer {
+  background: var(--bg-secondary, #fff);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: box-shadow 0.2s ease;
+}
+.ecg-viewer:hover { box-shadow: 0 4px 24px rgba(37, 99, 235, 0.09); }
+
+/* ── Header ─────────────────────────────────────────── */
+.ecg-viewer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--glass-border, rgba(203,213,225,0.6));
+}
+
+.ecg-viewer__title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ecg-viewer__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary, #0F172A);
+}
+
+.ecg-meta-badge {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+  border: 1px solid #E2E8F0;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+/* ── Controls ────────────────────────────────────────── */
+.ecg-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ecg-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid #CBD5E1;
+  background: white;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.15s ease;
+}
+
+.ecg-ctrl-btn:hover {
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+  background: #EFF6FF;
+}
+
+.ecg-window-label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  padding-left: 4px;
+}
+
+/* ── Body ────────────────────────────────────────────── */
+.ecg-viewer__body {
+  padding: 14px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── Window info bar ─────────────────────────────────── */
+.ecg-window-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  padding: 0 2px;
+}
+
+.ecg-window-range    { font-weight: 500; }
+.ecg-progress-label  { color: var(--accent-blue); font-weight: 600; }
+
+.ecg-rpeak-in-view {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: #15803D;
+}
+
+.ecg-dot-red { color: #EF4444; font-size: 0.7rem; }
+.ecg-no-beat { color: var(--text-secondary); font-weight: 400; }
+
+/* ── Tooltip ─────────────────────────────────────────── */
+.ecg-tooltip {
+  background: white;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  font-size: 0.82rem;
+  min-width: 140px;
+}
+
+.ecg-tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.ecg-tooltip-label { color: var(--text-secondary); }
+.ecg-tooltip-value { font-weight: 600; color: var(--text-primary); }
+
+.ecg-tooltip-rpeak {
+  margin-top: 6px;
+  padding: 4px 8px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  border-radius: 6px;
+  color: #DC2626;
+  font-weight: 600;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+/* ── Hint bar ────────────────────────────────────────── */
+.ecg-hint-bar {
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  opacity: 0.7;
+  padding: 2px;
+}
+
+/* ── Chart wrapper ───────────────────────────────────── */
+.ecg-viewer__chart {
+  background: #FAFBFF;
+  border: 1px solid rgba(203,213,225,0.5);
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 4px 0;
+}
+
+/* ── Navigation row ──────────────────────────────────── */
+.ecg-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ecg-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 14px;
+  border: 1.5px solid #CBD5E1;
+  background: white;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  font-family: inherit;
+  flex-shrink: 0;
+}
+
+.ecg-nav-btn:hover:not(:disabled) {
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+  background: #EFF6FF;
+}
+
+.ecg-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ── Mini-map ────────────────────────────────────────── */
+.ecg-minimap {
+  flex: 1;
+  height: 28px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+  transition: box-shadow 0.15s ease;
+}
+
+.ecg-minimap:hover {
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+.ecg-minimap-hint {
+  position: absolute;
+  bottom: 2px;
+  right: 6px;
+  font-size: 0.6rem;
+  color: rgba(100,116,139,0.6);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Viewport indicator (blue shaded region) */
+.ecg-minimap-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(37, 99, 235, 0.18);
+  border: 2px solid rgba(37, 99, 235, 0.5);
+  border-radius: 6px;
+  pointer-events: none;
+  transition: left 0.1s ease, width 0.1s ease;
+}
+
+/* R-peak dots on minimap */
+.ecg-minimap-peak {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 14px;
+  background: rgba(239, 68, 68, 0.5);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+/* ── Legend ──────────────────────────────────────────── */
+.ecg-viewer__legend {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 0 2px;
+}
+
+.ecg-legend-item {
+  font-size: 0.78rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ecg-legend-item--rpeak  { color: #EF4444; }
+.ecg-legend-item--signal { color: #1D4ED8; }
+
+.ecg-legend-hint {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  margin-left: auto;
+  opacity: 0.75;
+}
+
+/* ── Loading / Error ─────────────────────────────────── */
+.ecg-viewer__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 220px;
+  gap: 14px;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.ecg-pulse-ring {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid rgba(37, 99, 235, 0.15);
+  border-top-color: #2563EB;
+  animation: ecgSpin 0.9s linear infinite;
+}
+
+@keyframes ecgSpin { to { transform: rotate(360deg); } }
+
+.ecg-viewer__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 220px;
+  gap: 12px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.ecg-viewer__error-icon { width: 36px; height: 36px; color: #94A3B8; }
+.ecg-viewer__error p   { margin: 0; font-size: 0.85rem; max-width: 280px; line-height: 1.5; }
+
+/* ── Responsive ──────────────────────────────────────── */
+@media (max-width: 600px) {
+  .ecg-legend-hint { display: none; }
+  .ecg-window-label { display: none; }
+  .ecg-nav-btn { padding: 6px 10px; font-size: 0.78rem; }
+}
+
+/* ── Custom clinical badges in title group ── */
+.ecg-header-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ecg-badge-hr {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #FFF5F5;
+  border: 1px solid #FEB2B2;
+  color: #C53030;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.ecg-badge-sqi {
+  display: inline-flex;
+  align-items: center;
+  background: white;
+  border: 1.5px solid;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 6px;
+}
+
+.ecg-badge-rel {
+  display: inline-flex;
+  align-items: center;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  color: #166534;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.ecg-legend-item--boundary {
+  color: #2563EB;
+}

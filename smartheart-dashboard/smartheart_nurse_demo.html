@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartHeart — ผลการวิเคราะห์คลื่นหัวใจ</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #F0F4F8;
+  --surface:  #FFFFFF;
+  --surface2: #F7FAFC;
+  --border:   #DDE3EC;
+  --blue:     #1A56DB;
+  --blue-lt:  #EBF2FF;
+  --blue-mid: #4A85F0;
+  --green:    #0B7B3E;
+  --green-lt: #E6F4ED;
+  --red:      #C0392B;
+  --red-lt:   #FDECEA;
+  --amber:    #B45309;
+  --amber-lt: #FEF3C7;
+  --gray:     #64748B;
+  --dark:     #1E293B;
+  --mono:     'IBM Plex Mono', monospace;
+  --sans:     'Sarabun', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--dark);
+  min-height: 100vh;
+  padding: 0 0 60px;
+}
+
+/* ── Header ── */
+.site-header {
+  background: var(--dark);
+  padding: 18px 40px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.site-header .logo {
+  font-size: 20px; font-weight: 700; color: #fff; letter-spacing: -.3px;
+}
+.site-header .logo span { color: #60A5FA; }
+.site-header .subtitle {
+  font-size: 13px; color: #94A3B8; font-weight: 400;
+}
+.badge-header {
+  background: #1E40AF; color: #BFDBFE;
+  font-size: 12px; padding: 4px 12px; border-radius: 20px;
+}
+
+/* ── Layout ── */
+.page { max-width: 1100px; margin: 0 auto; padding: 32px 24px 0; }
+.section-title {
+  font-size: 13px; font-weight: 600; color: var(--gray);
+  text-transform: uppercase; letter-spacing: .08em;
+  margin-bottom: 16px; padding-left: 2px;
+}
+
+/* ── Patient strip ── */
+.patient-strip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 24px;
+  display: flex; align-items: center; gap: 32px;
+  margin-bottom: 28px;
+}
+.patient-icon {
+  width: 52px; height: 52px; border-radius: 50%;
+  background: var(--blue-lt); display: flex; align-items: center;
+  justify-content: center; font-size: 22px; flex-shrink: 0;
+}
+.patient-name { font-size: 17px; font-weight: 600; }
+.patient-meta { font-size: 13px; color: var(--gray); margin-top: 3px; }
+.patient-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.ptag {
+  font-size: 12px; padding: 4px 12px; border-radius: 20px;
+  font-weight: 500;
+}
+.ptag.blue  { background: var(--blue-lt);  color: var(--blue); }
+.ptag.green { background: var(--green-lt); color: var(--green); }
+.ptag.amber { background: var(--amber-lt); color: var(--amber); }
+.ptag.red   { background: var(--red-lt);   color: var(--red); }
+
+/* ── Model tabs ── */
+.model-tabs {
+  display: flex; gap: 0; margin-bottom: 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.mtab {
+  flex: 1; padding: 14px 20px; cursor: pointer;
+  border: none; background: transparent;
+  font-family: var(--sans); font-size: 14px; font-weight: 500;
+  color: var(--gray); transition: all .2s;
+  display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
+  border-right: 1px solid var(--border);
+}
+.mtab:last-child { border-right: none; }
+.mtab.active { background: var(--blue); color: #fff; }
+.mtab .tab-label { font-size: 13px; font-weight: 600; }
+.mtab .tab-sub   { font-size: 11px; opacity: .75; }
+.mtab.active .tab-sub { opacity: .85; }
+
+/* ── Panel ── */
+.panel { display: none; }
+.panel.show { display: block; }
+
+/* ── ECG canvas area ── */
+.ecg-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+.ecg-card-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.ecg-card-title { font-size: 14px; font-weight: 600; }
+.ecg-card-meta  { font-size: 12px; color: var(--gray); }
+canvas.ecg {
+  width: 100%; height: 160px;
+  display: block;
+  background: #FAFCFF;
+}
+.ecg-legend {
+  padding: 10px 20px;
+  display: flex; gap: 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface2);
+}
+.leg-item {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--gray);
+}
+.leg-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+/* ── Result grid ── */
+.result-grid {
+  display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-bottom: 20px;
+}
+
+/* ── Result card (Model 1 — wave) ── */
+.wave-result {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.wave-header {
+  padding: 12px 16px;
+  font-size: 13px; font-weight: 600;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+}
+.wave-icon { font-size: 16px; }
+.wave-body { padding: 14px 16px; }
+.wave-status {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px;
+}
+.status-pill {
+  font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 20px;
+}
+.status-pill.normal  { background: var(--green-lt); color: var(--green); }
+.status-pill.abnormal{ background: var(--red-lt);   color: var(--red); }
+.status-pill.warning { background: var(--amber-lt); color: var(--amber); }
+.prob-label { font-size: 11px; color: var(--gray); }
+.prob-bar-wrap {
+  height: 8px; background: #EDF0F5; border-radius: 4px; overflow: hidden;
+  margin: 4px 0 8px;
+}
+.prob-bar { height: 100%; border-radius: 4px; transition: width .8s ease; }
+.prob-bar.low    { background: #10B981; }
+.prob-bar.mid    { background: #F59E0B; }
+.prob-bar.high   { background: #EF4444; }
+.prob-num { font-size: 12px; font-weight: 600; font-family: var(--mono); }
+
+/* ── Result card (Model 2 — disease) ── */
+.disease-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+.disease-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.disease-body { padding: 16px 20px; }
+.disease-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #F1F5F9;
+}
+.disease-row:last-child { border: none; padding-bottom: 0; }
+.disease-name { font-size: 14px; font-weight: 600; width: 90px; flex-shrink: 0; }
+.disease-full { font-size: 12px; color: var(--gray); flex: 1; }
+.disease-bar-wrap {
+  width: 140px; height: 10px; background: #EDF0F5;
+  border-radius: 5px; overflow: hidden; flex-shrink: 0;
+}
+.disease-bar { height: 100%; border-radius: 5px; transition: width .9s ease; }
+.disease-pct {
+  font-size: 13px; font-weight: 600; font-family: var(--mono);
+  width: 44px; text-align: right; flex-shrink: 0;
+}
+.disease-verdict {
+  font-size: 11px; padding: 2px 8px; border-radius: 10px;
+  font-weight: 600; white-space: nowrap; flex-shrink: 0;
+}
+
+/* ── Beat timeline ── */
+.timeline-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+.timeline-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px; font-weight: 600;
+}
+.timeline-body { padding: 16px 20px; }
+.timeline-row {
+  display: flex; align-items: center; gap: 6px;
+  flex-wrap: wrap; margin-bottom: 12px;
+}
+.beat-box {
+  width: 26px; height: 26px; border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 600; cursor: pointer;
+  transition: transform .15s;
+  position: relative;
+}
+.beat-box:hover { transform: scale(1.15); z-index: 2; }
+.beat-box.normal  { background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0; }
+.beat-box.af      { background: #FEE2E2; color: #B91C1C; border: 1px solid #FECACA; }
+.beat-box.pvc     { background: #FFEDD5; color: #C2410C; border: 1px solid #FED7AA; }
+.beat-box.pac     { background: #EDE9FE; color: #6D28D9; border: 1px solid #DDD6FE; }
+.beat-box.tooltip::after {
+  content: attr(data-tip);
+  position: absolute; bottom: 130%; left: 50%; transform: translateX(-50%);
+  background: var(--dark); color: #fff; font-size: 10px; padding: 3px 7px;
+  border-radius: 4px; white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity .2s;
+}
+.beat-box:hover::after { opacity: 1; }
+.timeline-legend {
+  display: flex; gap: 16px; flex-wrap: wrap; margin-top: 4px;
+}
+.tl-leg { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gray); }
+.tl-dot { width: 12px; height: 12px; border-radius: 3px; }
+
+/* ── Summary banner ── */
+.summary-banner {
+  border-radius: 14px; padding: 18px 24px;
+  display: flex; align-items: flex-start; gap: 16px;
+  margin-bottom: 20px; border: 1.5px solid;
+}
+.summary-banner.ok     { background: var(--green-lt); border-color: #6EE7B7; }
+.summary-banner.warn   { background: var(--amber-lt); border-color: #FCD34D; }
+.summary-banner.danger { background: var(--red-lt);   border-color: #FCA5A5; }
+.banner-icon { font-size: 28px; line-height: 1; }
+.banner-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+.banner-desc  { font-size: 13px; line-height: 1.6; }
+.banner-action {
+  margin-top: 10px; font-size: 12px; font-weight: 600;
+  padding: 6px 14px; border-radius: 8px; border: none;
+  cursor: pointer; font-family: var(--sans);
+}
+
+/* ── Sample selector ── */
+.sample-bar {
+  display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap;
+}
+.sample-btn {
+  padding: 8px 16px; border-radius: 20px; border: 1.5px solid var(--border);
+  background: var(--surface); cursor: pointer; font-family: var(--sans);
+  font-size: 13px; font-weight: 500; color: var(--gray); transition: all .2s;
+}
+.sample-btn:hover { border-color: var(--blue-mid); color: var(--blue); }
+.sample-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+/* ── Disclaimer ── */
+.disclaimer {
+  background: #FFF8F0; border: 1px solid #FCD34D;
+  border-radius: 10px; padding: 12px 18px;
+  font-size: 12px; color: #92400E; line-height: 1.7;
+  margin-top: 8px;
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div>
+    <div class="logo">Smart<span>Heart</span> Care</div>
+    <div class="subtitle">ระบบวิเคราะห์คลื่นไฟฟ้าหัวใจด้วย AI — สำหรับบุคลากรพยาบาล</div>
+  </div>
+  <div class="badge-header">ตัวอย่างผลการทำนาย · Demo</div>
+</header>
+
+<div class="page">
+
+  <!-- Patient strip -->
+  <div class="patient-strip">
+    <div class="patient-icon">👤</div>
+    <div>
+      <div class="patient-name" id="pname">P001 · นาย ก.</div>
+      <div class="patient-meta" id="pmeta">อายุ 68 ปี · ชาย · บันทึกเมื่อ 05/05/2568 09:14 น.</div>
+    </div>
+    <div class="patient-tags" id="ptags">
+      <span class="ptag blue">Lead I · 5 นาที</span>
+      <span class="ptag green">HR 74 bpm</span>
+      <span class="ptag amber">ความดันสูง</span>
+    </div>
+  </div>
+
+  <!-- Sample selector -->
+  <p class="section-title">เลือกตัวอย่างผู้ป่วย</p>
+  <div class="sample-bar">
+    <button class="sample-btn active" onclick="loadSample(0,this)">ปกติ</button>
+    <button class="sample-btn" onclick="loadSample(1,this)">AF (หัวใจเต้นผิดจังหวะ)</button>
+    <button class="sample-btn" onclick="loadSample(2,this)">PVC (ตีพิเศษห้องล่าง)</button>
+    <button class="sample-btn" onclick="loadSample(3,this)">PAC (ตีพิเศษห้องบน)</button>
+    <button class="sample-btn" onclick="loadSample(4,this)">AF + PVC (ซับซ้อน)</button>
+  </div>
+
+  <!-- Model tabs -->
+  <p class="section-title">ผลจากโมเดล AI</p>
+  <div class="model-tabs">
+    <button class="mtab active" onclick="showModel(0,this)">
+      <span class="tab-label">🫀  โมเดล 1 — วิเคราะห์คลื่น P · QRS · T</span>
+      <span class="tab-sub">ตรวจความผิดปกติของคลื่นแต่ละส่วน</span>
+    </button>
+    <button class="mtab" onclick="showModel(1,this)">
+      <span class="tab-label">🔬  โมเดล 2 — วินิจฉัยโรคหัวใจ</span>
+      <span class="tab-sub">AF · PVC · PAC · Normal (Gated Fusion)</span>
+    </button>
+    <button class="mtab" onclick="showModel(2,this)">
+      <span class="tab-label">📊  เปรียบเทียบสองโมเดล</span>
+      <span class="tab-sub">ดูผลคู่กัน</span>
+    </button>
+  </div>
+
+  <!-- ─── PANEL 0: Model 1 wave ─── -->
+  <div class="panel show" id="panel0">
+    <div class="ecg-card">
+      <div class="ecg-card-header">
+        <div class="ecg-card-title">สัญญาณ ECG (3 จังหวะ · 3 วินาที)</div>
+        <div class="ecg-card-meta" id="ecg-meta1">กิจกรรม: นอนพัก</div>
+      </div>
+      <canvas class="ecg" id="ecg1" width="1060" height="160"></canvas>
+      <div class="ecg-legend">
+        <div class="leg-item"><div class="leg-dot" style="background:#C7D9F8"></div>บริเวณ P wave</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#C3EEDA"></div>บริเวณ QRS</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#FFE8C0"></div>บริเวณ T wave</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#1A56DB"></div>สัญญาณ ECG</div>
+      </div>
+    </div>
+
+    <div class="result-grid" id="wave-results"></div>
+
+    <div id="banner1"></div>
+    <div class="disclaimer">⚠️ ผลนี้เป็นการคัดกรองเบื้องต้นจาก AI เท่านั้น ไม่ใช่การวินิจฉัยทางการแพทย์ กรุณาปรึกษาแพทย์เพื่อยืนยันผล</div>
+  </div>
+
+  <!-- ─── PANEL 1: Model 2 disease ─── -->
+  <div class="panel" id="panel1">
+    <div class="ecg-card">
+      <div class="ecg-card-header">
+        <div class="ecg-card-title">สัญญาณ ECG (3 จังหวะ · 3 วินาที)</div>
+        <div class="ecg-card-meta" id="ecg-meta2">กิจกรรม: นอนพัก</div>
+      </div>
+      <canvas class="ecg" id="ecg2" width="1060" height="160"></canvas>
+      <div class="ecg-legend">
+        <div class="leg-item"><div class="leg-dot" style="background:#DCFCE7"></div>จังหวะปกติ</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#FEE2E2"></div>จังหวะ AF</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#FFEDD5"></div>จังหวะ PVC</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#EDE9FE"></div>จังหวะ PAC</div>
+      </div>
+    </div>
+
+    <div class="disease-card">
+      <div class="disease-header">
+        <div style="font-size:14px;font-weight:600">ความน่าจะเป็นของแต่ละโรค</div>
+        <div style="font-size:12px;color:var(--gray)" id="beat-count-label">จาก 24 จังหวะที่วิเคราะห์</div>
+      </div>
+      <div class="disease-body" id="disease-body"></div>
+    </div>
+
+    <!-- Beat timeline -->
+    <div class="timeline-card">
+      <div class="timeline-header">ผลแต่ละจังหวะ (beat-by-beat)</div>
+      <div class="timeline-body">
+        <div class="timeline-row" id="timeline-row"></div>
+        <div class="timeline-legend">
+          <div class="tl-leg"><div class="tl-dot" style="background:#DCFCE7;border:1px solid #BBF7D0"></div>ปกติ</div>
+          <div class="tl-leg"><div class="tl-dot" style="background:#FEE2E2;border:1px solid #FECACA"></div>AF</div>
+          <div class="tl-leg"><div class="tl-dot" style="background:#FFEDD5;border:1px solid #FED7AA"></div>PVC</div>
+          <div class="tl-leg"><div class="tl-dot" style="background:#EDE9FE;border:1px solid #DDD6FE"></div>PAC</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="banner2"></div>
+    <div class="disclaimer">⚠️ ผลนี้เป็นการคัดกรองเบื้องต้นจาก AI เท่านั้น ไม่ใช่การวินิจฉัยทางการแพทย์ กรุณาปรึกษาแพทย์เพื่อยืนยันผล</div>
+  </div>
+
+  <!-- ─── PANEL 2: Compare ─── -->
+  <div class="panel" id="panel2">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div>
+        <p class="section-title">โมเดล 1 · คลื่น P · QRS · T</p>
+        <div class="result-grid" id="wave-results-cmp" style="grid-template-columns:1fr"></div>
+      </div>
+      <div>
+        <p class="section-title">โมเดล 2 · วินิจฉัยโรค</p>
+        <div class="disease-card">
+          <div class="disease-body" id="disease-body-cmp"></div>
+        </div>
+      </div>
+    </div>
+    <div id="banner-cmp" style="margin-top:16px"></div>
+    <div class="disclaimer">⚠️ ผลนี้เป็นการคัดกรองเบื้องต้นจาก AI เท่านั้น ไม่ใช่การวินิจฉัยทางการแพทย์</div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+// ── Sample data ─────────────────────────────────────────────
+const SAMPLES = [
+  {
+    name:"P001 · นาย ก.", meta:"อายุ 68 ปี · ชาย · 05/05/2568",
+    tags:[{l:"Lead I · 5 นาที",c:"blue"},{l:"HR 74 bpm",c:"green"},{l:"ความดันสูง",c:"amber"}],
+    activity:"นอนพัก", type:"normal",
+    wave:{P:{prob:.08,label:"ปกติ"},QRS:{prob:.05,label:"ปกติ"},T:{prob:.11,label:"ปกติ"}},
+    disease:{Normal:.91,AF:.03,PVC:.04,PAC:.02},
+    beats:["normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal","normal"],
+    banner:{type:"ok",icon:"✅",title:"ผลปกติ",desc:"ไม่พบความผิดปกติของคลื่นไฟฟ้าหัวใจ จังหวะสม่ำเสมอดี",action:""}
+  },
+  {
+    name:"P014 · นาง ข.", meta:"อายุ 73 ปี · หญิง · 05/05/2568",
+    tags:[{l:"Lead I · 5 นาที",c:"blue"},{l:"HR 88 bpm",c:"amber"},{l:"เบาหวาน",c:"red"}],
+    activity:"นั่งพัก", type:"af",
+    wave:{P:{prob:.82,label:"ผิดปกติ"},QRS:{prob:.15,label:"ปกติ"},T:{prob:.38,label:"สงสัย"}},
+    disease:{Normal:.04,AF:.87,PVC:.06,PAC:.03},
+    beats:["af","af","normal","af","af","af","normal","af","pvc","af","af","normal","af","af","af","normal","af","af","af","normal","af","af","normal","af"],
+    banner:{type:"danger",icon:"⚠️",title:"พบความผิดปกติ — AF",desc:"ตรวจพบรูปแบบคลื่นที่สอดคล้องกับ Atrial Fibrillation (หัวใจห้องบนเต้นระริก) จังหวะไม่สม่ำเสมอ P wave ไม่ชัดเจน",action:"แนะนำส่งแพทย์"}
+  },
+  {
+    name:"P022 · นาย ค.", meta:"อายุ 65 ปี · ชาย · 05/05/2568",
+    tags:[{l:"Lead I · 5 นาที",c:"blue"},{l:"HR 71 bpm",c:"green"},{l:"สูบบุหรี่",c:"amber"}],
+    activity:"เดิน", type:"pvc",
+    wave:{P:{prob:.12,label:"ปกติ"},QRS:{prob:.79,label:"ผิดปกติ"},T:{prob:.22,label:"ปกติ"}},
+    disease:{Normal:.08,AF:.05,PVC:.83,PAC:.04},
+    beats:["normal","normal","pvc","normal","normal","pvc","normal","normal","pvc","normal","pvc","normal","normal","pvc","normal","normal","pvc","normal","normal","pvc","normal","normal","pvc","normal"],
+    banner:{type:"warn",icon:"⚡",title:"พบ PVC — ตีพิเศษห้องล่าง",desc:"ตรวจพบ QRS complex กว้างผิดปกติซ้ำๆ สลับกับจังหวะปกติ สอดคล้องกับ Premature Ventricular Contraction",action:"แนะนำติดตาม"}
+  },
+  {
+    name:"P031 · นาง ง.", meta:"อายุ 71 ปี · หญิง · 05/05/2568",
+    tags:[{l:"Lead I · 5 นาที",c:"blue"},{l:"HR 78 bpm",c:"green"},{l:"โรคหัวใจ",c:"red"}],
+    activity:"นอนพัก", type:"pac",
+    wave:{P:{prob:.68,label:"ผิดปกติ"},QRS:{prob:.14,label:"ปกติ"},T:{prob:.19,label:"ปกติ"}},
+    disease:{Normal:.09,AF:.12,PVC:.05,PAC:.74},
+    beats:["normal","normal","pac","normal","normal","pac","normal","pac","normal","normal","pac","normal","normal","pac","normal","normal","pac","normal","normal","pac","normal","pac","normal","normal"],
+    banner:{type:"warn",icon:"💛",title:"พบ PAC — ตีพิเศษห้องบน",desc:"ตรวจพบ P wave มาก่อนกำหนดบางจังหวะ สอดคล้องกับ Premature Atrial Contraction มักพบในผู้สูงอายุและอาจนำไปสู่ AF",action:"แนะนำติดตาม"}
+  },
+  {
+    name:"P045 · นาย จ.", meta:"อายุ 80 ปี · ชาย · 05/05/2568",
+    tags:[{l:"Lead I · 5 นาที",c:"blue"},{l:"HR 95 bpm",c:"red"},{l:"ความดัน+เบาหวาน",c:"red"}],
+    activity:"เดิน", type:"mixed",
+    wave:{P:{prob:.78,label:"ผิดปกติ"},QRS:{prob:.71,label:"ผิดปกติ"},T:{prob:.45,label:"สงสัย"}},
+    disease:{Normal:.02,AF:.58,PVC:.31,PAC:.09},
+    beats:["af","pvc","af","af","pvc","af","af","pvc","af","normal","af","pvc","af","af","pvc","af","af","pvc","af","af","pvc","af","pvc","af"],
+    banner:{type:"danger",icon:"🚨",title:"พบความผิดปกติหลายชนิด",desc:"ตรวจพบทั้ง AF และ PVC ในคนเดียวกัน ควรได้รับการประเมินโดยแพทย์โดยเร็ว",action:"แนะนำส่งแพทย์ด่วน"}
+  }
+];
+
+let currentSample = 0;
+
+// ── ECG signal generator ─────────────────────────────────────
+function makeECG(type, n=300) {
+  const sig = new Float32Array(n);
+  const beatLen = n/3;
+  for(let b=0;b<3;b++) {
+    const off = b*beatLen;
+    const rr_jitter = (type==='af') ? (Math.random()-.5)*20 : 0;
+    const rPos = off + 38 + rr_jitter;
+    // P wave
+    if(type!=='af') {
+      for(let i=-10;i<10;i++) {
+        const x=i/9; sig[Math.round(rPos-25+i)] += .18*Math.exp(-x*x*3);
+      }
+    } else {
+      // AF: P absent + baseline noise
+      for(let i=0;i<beatLen;i++) sig[off+i] += (Math.random()-.5)*.06;
+    }
+    // QRS
+    const qrsW = (type==='pvc') ? 16 : 8;
+    const qrsH = (type==='pvc') ? 1.1 : 1.4;
+    for(let i=-qrsW;i<qrsW;i++) {
+      const x=i/(qrsW*.7);
+      sig[Math.min(n-1,Math.round(rPos+i))] += qrsH*Math.exp(-x*x*2.5)*Math.cos(x*2.8);
+    }
+    // T wave
+    const tOff = (type==='af') ? (Math.random()-.5)*8 : 0;
+    for(let i=-14;i<14;i++) {
+      const x=i/12; sig[Math.min(n-1,Math.round(rPos+28+tOff+i))] += .28*Math.exp(-x*x*1.8);
+    }
+    // PAC: early extra P
+    if(type==='pac' && b===1) {
+      const pacPos = off + 20;
+      for(let i=-8;i<8;i++) {
+        const x=i/7; sig[Math.max(0,Math.round(pacPos+i))] += .14*Math.exp(-x*x*3);
+      }
+    }
+  }
+  // smooth
+  for(let i=2;i<n-2;i++) sig[i]=(sig[i-2]+sig[i-1]*2+sig[i]*4+sig[i+1]*2+sig[i+2])/10;
+  return sig;
+}
+
+function drawECG(canvasId, type, showBeatColor=false, beatLabels=[]) {
+  const canvas = document.getElementById(canvasId);
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  const PAD=20;
+  ctx.clearRect(0,0,W,H);
+
+  // grid
+  ctx.strokeStyle='#FFE4E4'; ctx.lineWidth=.5;
+  for(let x=0;x<W;x+=20){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=20){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  const sig = makeECG(type);
+  const n=sig.length;
+  const beatW = (W-PAD*2)/3;
+
+  // segment shading (model 1 only)
+  if(!showBeatColor) {
+    // P region (each beat)
+    for(let b=0;b<3;b++) {
+      const bx = PAD + b*beatW;
+      ctx.fillStyle='rgba(199,217,248,.35)';
+      ctx.fillRect(bx+beatW*.18, 0, beatW*.22, H);
+      // QRS
+      ctx.fillStyle='rgba(195,238,218,.35)';
+      ctx.fillRect(bx+beatW*.38, 0, beatW*.22, H);
+      // T
+      ctx.fillStyle='rgba(255,232,192,.35)';
+      ctx.fillRect(bx+beatW*.60, 0, beatW*.22, H);
+      // beat number
+      ctx.fillStyle='#94A3B8'; ctx.font='11px Sarabun';
+      ctx.fillText(`จังหวะ ${b+1}`, bx+4, 14);
+    }
+  } else {
+    // beat-level color by label
+    const beatColors = {normal:'rgba(220,252,231,.5)',af:'rgba(254,226,226,.5)',pvc:'rgba(255,237,213,.5)',pac:'rgba(237,233,254,.5)'};
+    for(let b=0;b<3;b++) {
+      const bx = PAD + b*beatW;
+      const lbl = beatLabels[b] || 'normal';
+      ctx.fillStyle = beatColors[lbl] || beatColors.normal;
+      ctx.fillRect(bx, 0, beatW, H);
+      const labelNames = {normal:'ปกติ',af:'AF',pvc:'PVC',pac:'PAC'};
+      ctx.fillStyle = lbl==='normal'?'#15803D':lbl==='af'?'#B91C1C':lbl==='pvc'?'#C2410C':'#6D28D9';
+      ctx.font='bold 12px Sarabun';
+      ctx.fillText(labelNames[lbl]||lbl, bx+6, 16);
+    }
+  }
+
+  // ECG line
+  ctx.beginPath(); ctx.strokeStyle='#1A56DB'; ctx.lineWidth=1.8;
+  const mn=Math.min(...sig), mx=Math.max(...sig);
+  const range=mx-mn||1;
+  for(let i=0;i<n;i++) {
+    const x=PAD+i*(W-PAD*2)/n;
+    const y=H-PAD-(sig[i]-mn)/range*(H-PAD*2);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+
+  // R-peak markers
+  const beatLen=n/3;
+  for(let b=0;b<3;b++) {
+    const rPos = Math.round(b*beatLen+38);
+    const x=PAD+rPos*(W-PAD*2)/n;
+    const y=H-PAD-(sig[rPos]-mn)/range*(H-PAD*2)-8;
+    ctx.fillStyle='#EF4444'; ctx.beginPath();
+    ctx.moveTo(x,y);ctx.lineTo(x-4,y+8);ctx.lineTo(x+4,y+8);ctx.closePath();ctx.fill();
+  }
+}
+
+// ── Render functions ─────────────────────────────────────────
+function renderWaveResults(containerId, sample) {
+  const waves = [
+    {key:'P', icon:'🔵', name:'คลื่น P', desc:'การทำงานของห้องบน'},
+    {key:'QRS', icon:'🟢', name:'คลื่น QRS', desc:'การทำงานของห้องล่าง'},
+    {key:'T', icon:'🟠', name:'คลื่น T', desc:'การฟื้นตัวของหัวใจ'},
+  ];
+  const el = document.getElementById(containerId);
+  el.innerHTML = waves.map(w => {
+    const d = sample.wave[w.key];
+    const pct = Math.round(d.prob*100);
+    const barClass = d.prob<.4?'low':d.prob<.7?'mid':'high';
+    const pillClass = d.label==='ปกติ'?'normal':d.label==='สงสัย'?'warning':'abnormal';
+    return `<div class="wave-result">
+      <div class="wave-header">
+        <span class="wave-icon">${w.icon}</span> ${w.name}
+        <span style="font-size:11px;color:var(--gray);font-weight:400;margin-left:4px">${w.desc}</span>
+      </div>
+      <div class="wave-body">
+        <div class="wave-status">
+          <div>
+            <div style="font-size:22px;font-weight:700;font-family:var(--mono)">${pct}%</div>
+            <div style="font-size:11px;color:var(--gray)">โอกาสผิดปกติ</div>
+          </div>
+          <span class="status-pill ${pillClass}">${d.label}</span>
+        </div>
+        <div class="prob-bar-wrap"><div class="prob-bar ${barClass}" style="width:${pct}%"></div></div>
+        <div style="font-size:11px;color:var(--gray);margin-top:4px">
+          ${d.label==='ปกติ'?'ไม่พบความผิดปกติ':d.label==='สงสัย'?'ควรติดตามเพิ่มเติม':'พบความผิดปกติ — แนะนำปรึกษาแพทย์'}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderDiseaseBody(containerId, sample) {
+  const diseases = [
+    {key:'Normal', name:'ปกติ', full:'จังหวะหัวใจสม่ำเสมอ', color:'#10B981', textColor:'#065F46'},
+    {key:'AF',  name:'AF',    full:'หัวใจห้องบนเต้นระริก (Atrial Fibrillation)', color:'#EF4444', textColor:'#7F1D1D'},
+    {key:'PVC', name:'PVC',   full:'ตีพิเศษห้องล่าง (Premature Ventricular)', color:'#F97316', textColor:'#7C2D12'},
+    {key:'PAC', name:'PAC',   full:'ตีพิเศษห้องบน (Premature Atrial)', color:'#8B5CF6', textColor:'#4C1D95'},
+  ];
+  const el = document.getElementById(containerId);
+  el.innerHTML = diseases.map(d => {
+    const pct = Math.round(sample.disease[d.key]*100);
+    const isTop = Math.max(...Object.values(sample.disease)) === sample.disease[d.key];
+    const verdict = pct>=60?`<span class="disease-verdict" style="background:${d.color}22;color:${d.textColor}">โอกาสสูง</span>`:
+                    pct>=30?`<span class="disease-verdict" style="background:#FEF3C722;color:#92400E">สังเกต</span>`:
+                    `<span class="disease-verdict" style="background:#F1F5F9;color:#64748B">ต่ำ</span>`;
+    return `<div class="disease-row" style="${isTop?'background:#FAFEFF;':''} ">
+      <div class="disease-name" style="color:${d.textColor}">${d.name}</div>
+      <div class="disease-full">${d.full}</div>
+      <div class="disease-bar-wrap"><div class="disease-bar" style="width:${pct}%;background:${d.color}"></div></div>
+      <div class="disease-pct" style="color:${d.textColor}">${pct}%</div>
+      ${verdict}
+    </div>`;
+  }).join('');
+}
+
+function renderTimeline(sample) {
+  const el = document.getElementById('timeline-row');
+  const names = {normal:'ปกติ',af:'AF',pvc:'PVC',pac:'PAC'};
+  el.innerHTML = sample.beats.map((b,i) =>
+    `<div class="beat-box ${b} tooltip" data-tip="${names[b]||b} (#${i+1})">${i+1}</div>`
+  ).join('');
+  const total = sample.beats.length;
+  const abnormal = sample.beats.filter(b=>b!=='normal').length;
+  document.getElementById('beat-count-label').textContent =
+    `จาก ${total} จังหวะ — พบผิดปกติ ${abnormal} จังหวะ (${Math.round(abnormal/total*100)}%)`;
+}
+
+function renderBanner(containerId, sample) {
+  const b = sample.banner;
+  if(!b.title) return;
+  const typeMap = {ok:'ok',warn:'warn',danger:'danger'};
+  const btnColor = {ok:'#059669',warn:'#D97706',danger:'#DC2626'};
+  const el = document.getElementById(containerId);
+  el.innerHTML = `<div class="summary-banner ${typeMap[b.type]||'warn'}">
+    <div class="banner-icon">${b.icon}</div>
+    <div>
+      <div class="banner-title">${b.title}</div>
+      <div class="banner-desc">${b.desc}</div>
+      ${b.action?`<button class="banner-action" style="background:${btnColor[b.type]};color:#fff">${b.action}</button>`:''}
+    </div>
+  </div>`;
+}
+
+function renderPatient(sample) {
+  document.getElementById('pname').textContent = sample.name;
+  document.getElementById('pmeta').textContent = sample.meta;
+  document.getElementById('ptags').innerHTML = sample.tags.map(t=>
+    `<span class="ptag ${t.c}">${t.l}</span>`).join('');
+  ['ecg-meta1','ecg-meta2'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.textContent = 'กิจกรรม: ' + sample.activity;
+  });
+}
+
+function loadSample(idx, btn) {
+  currentSample = idx;
+  document.querySelectorAll('.sample-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAll();
+}
+
+function renderAll() {
+  const s = SAMPLES[currentSample];
+  renderPatient(s);
+  // ECG 1 (wave segments)
+  setTimeout(()=>drawECG('ecg1', s.type, false, []), 50);
+  // ECG 2 (beat labels)
+  setTimeout(()=>drawECG('ecg2', s.type, true, s.beats.slice(0,3)), 50);
+  renderWaveResults('wave-results', s);
+  renderWaveResults('wave-results-cmp', s);
+  renderDiseaseBody('disease-body', s);
+  renderDiseaseBody('disease-body-cmp', s);
+  renderTimeline(s);
+  renderBanner('banner1', s);
+  renderBanner('banner2', s);
+  renderBanner('banner-cmp', s);
+}
+
+function showModel(idx, btn) {
+  document.querySelectorAll('.mtab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('show'));
+  btn.classList.add('active');
+  document.getElementById('panel'+idx).classList.add('show');
+  setTimeout(()=>{
+    const s=SAMPLES[currentSample];
+    if(idx===0) drawECG('ecg1', s.type, false, []);
+    if(idx===1) drawECG('ecg2', s.type, true, s.beats.slice(0,3));
+  }, 60);
+}
+
+// Init
+renderAll();
+</script>
+</body>
+</html>

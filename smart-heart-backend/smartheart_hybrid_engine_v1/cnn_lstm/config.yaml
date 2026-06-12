@@ -1,0 +1,25 @@
+model:
+  name: "cnn_lstm"
+  params:
+    num_classes: 4
+    hidden_dim: 128
+    num_layers: 1
+    bidirectional: true
+
+optimizer:
+  lr: 0.001
+  weight_decay: 0.0001
+
+scheduler:
+  name: "cosine_annealing"
+  params:
+    T_max: 50
+    eta_min: 0.00001
+
+training:
+  batch_size: 64
+  epochs: 50
+  patience: 10
+  loss_type: "focal" # Options: bce, weighted_bce, focal
+  focal_gamma: 2.0
+  focal_alpha: 0.25

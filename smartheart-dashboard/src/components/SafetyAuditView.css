@@ -1,0 +1,56 @@
+/* SafetyAuditView.css */
+.sav-container { background: var(--bg-secondary, #fff); border-radius: 16px; overflow: hidden; }
+
+.sav-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--glass-border);
+}
+.sav-header-icon { color: #ef4444; flex-shrink: 0; }
+.sav-title { margin: 0; font-size: 1rem; font-weight: 600; color: var(--text-primary); flex: 1; }
+.sav-subtitle { font-size: 0.72rem; color: var(--text-secondary); background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; padding: 2px 8px; border-radius: 999px; font-weight: 500; }
+
+.sav-reason-box {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin: 16px 22px 0; padding: 12px 14px;
+  background: rgba(245,158,11,0.07); border: 1px solid rgba(245,158,11,0.25); border-radius: 10px;
+}
+.sav-reason-icon { color: #f59e0b; flex-shrink: 0; margin-top: 1px; }
+.sav-reason-text { margin: 0; font-size: 0.84rem; line-height: 1.55; color: var(--text-primary); }
+
+.sav-gate-list { display: flex; flex-direction: column; gap: 6px; padding: 14px 22px 0; }
+
+.sav-gate-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 14px; border-radius: 10px;
+  transition: background 0.15s ease;
+}
+.sav-gate-row--passed { background: rgba(34,197,94,0.05); border: 1px solid rgba(34,197,94,0.15); }
+.sav-gate-row--failed { background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.18); }
+
+.sav-gate-icon { flex-shrink: 0; display: flex; align-items: center; }
+.sav-icon--pass { color: #22c55e; }
+.sav-icon--fail { color: #ef4444; }
+
+.sav-gate-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.sav-gate-name { font-size: 0.84rem; font-weight: 600; color: var(--text-primary); }
+.sav-gate-desc { font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; }
+
+.sav-badge { flex-shrink: 0; font-size: 0.73rem; font-weight: 700; padding: 4px 9px; border-radius: 6px; white-space: nowrap; }
+.sav-badge--pass { background: rgba(34,197,94,0.12); color: #16a34a; border: 1px solid rgba(34,197,94,0.25); }
+.sav-badge--fail { background: rgba(239,68,68,0.1); color: #dc2626; border: 1px solid rgba(239,68,68,0.25); }
+
+.sav-verdict {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin: 16px 22px; padding: 16px 20px;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  border-radius: 12px; box-shadow: 0 4px 14px rgba(239,68,68,0.3);
+}
+.sav-verdict-icon { color: white; flex-shrink: 0; }
+.sav-verdict-label { font-size: 1rem; font-weight: 800; letter-spacing: 0.06em; color: white; text-transform: uppercase; }
+
+.sav-recommendation {
+  margin: 0 22px 18px; padding: 12px 14px;
+  background: rgba(37,99,235,0.05); border: 1px solid rgba(37,99,235,0.15); border-radius: 10px;
+  font-size: 0.82rem; line-height: 1.55; color: var(--text-primary);
+}

@@ -1,0 +1,35 @@
+# Python cache files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Database
+dev.db
+*.db
+
+# Test and debug artifacts
+test_output.txt
+test_run_output.txt
+out.txt
+
+# Artifacts and Storage (local files)
+artifacts/
+storage/
+
+# Environment configurations (Secrets)
+.env
+.env.*
+.env.local
+

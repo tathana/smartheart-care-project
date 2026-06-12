@@ -1,0 +1,210 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+:root {
+  /* Premium Clinical LIGHT Theme - inspired by demo */
+  --bg-primary: #F0F4F8;     /* Light gray-blue background */
+  --bg-secondary: #FFFFFF;   /* Pure white for cards */
+  --bg-tertiary: #E8EDF2;    /* Slightly darker for hover/borders */
+  
+  --text-primary: #0F172A;   /* Deep dark navy for primary text */
+  --text-secondary: #64748B; /* Slate gray for secondary text */
+  
+  --accent-blue: #2563EB;    /* Primary blue (matching demo's buttons) */
+  --accent-cyan: #0891B2;    /* Darker cyan for links/accent */
+  --accent-blue-light: #EFF6FF; /* Soft blue bg for highlights */
+  
+  /* Status Colors */
+  --status-normal: #059669;  /* Emerald green */
+  --status-warning: #D97706; /* Amber for PAC/PVC */
+  --status-critical: #DC2626;/* Red for AFib / Refused */
+  
+  /* Glassmorphism / Card effects */
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(203, 213, 225, 0.8);
+  --shadow: 0 1px 3px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.06);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Card Utility - Clean white clinical cards */
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+/* Smooth Transitions */
+a, button {
+  transition: all 0.2s ease-in-out;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* ===== APP LAYOUT ===== */
+.app-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 2.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  background: rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: 0 1px 8px rgba(0,0,0,0.05);
+  backdrop-filter: blur(12px);
+}
+
+.app-header h1 {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* Override to make "Clinical View" part blue */
+.app-header h1 span,
+.app-header h1 .accent {
+  color: var(--accent-blue);
+}
+
+.status-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  background: #DCFCE7;
+  color: var(--status-normal);
+  border: 1px solid #BBF7D0;
+}
+
+.app-content {
+  flex: 1;
+}
+
+/* Loading State */
+.loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 60vh;
+  font-size: 1.25rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.error-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 60vh;
+  font-size: 1.25rem;
+  color: var(--status-critical);
+  font-weight: 500;
+}
+
+/* Utils */
+.mt-4 { margin-top: 1rem; }
+.bg-warning { background: rgba(217, 119, 6, 0.08) !important; }
+
+/* ===== USER PROFILE HEADER & LOGOUT ===== */
+.user-profile-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-profile-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-primary);
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--glass-border);
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.user-name-text {
+  font-weight: 600;
+}
+
+.user-role-badge {
+  background: var(--accent-blue-light);
+  color: var(--accent-blue);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.logout-header-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: white;
+  border: 1px solid #FECACA;
+  color: var(--status-critical);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  outline: none;
+}
+
+.logout-header-btn:hover {
+  background: #FEF2F2;
+  border-color: var(--status-critical);
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.08);
+}
+
+.logout-header-btn:active {
+  transform: scale(0.97);
+}

@@ -1,0 +1,32 @@
+{
+    "version": "1.0",
+    "input_features": 20,
+    "feature_order": [
+        "prob_normal",
+        "prob_af",
+        "prob_pvc",
+        "prob_pac",
+        "num_beats",
+        "p_max",
+        "p_mean",
+        "p_top3_mean",
+        "p_abnormal_count",
+        "p_abnormal_ratio",
+        "qrs_max",
+        "qrs_mean",
+        "qrs_top3_mean",
+        "qrs_abnormal_count",
+        "qrs_abnormal_ratio",
+        "t_max",
+        "t_mean",
+        "t_top3_mean",
+        "t_abnormal_count",
+        "t_abnormal_ratio"
+    ],
+    "output_classes": [
+        "Normal",
+        "AF",
+        "PVC",
+        "PAC"
+    ]
+}

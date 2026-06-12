@@ -1,0 +1,39 @@
+# Python cache files
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Test and debug artifacts
+test_output.txt
+out.txt
+mock_upload_test.py
+*.log
+
+# Artifacts directory (mounted as volume at runtime)
+artifacts/
+
+# Git
+.git/
+.gitignore
+
+# Docker files themselves
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Large data files that should not be in image
+storage/ecg_signals/
+storage/failure_cases/

@@ -1,0 +1,75 @@
+import axios from 'axios';
+
+const API_BASE_URL = `http://${window.location.hostname}:8000/v1`;
+
+const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Interceptor to attach JWT token to all requests
+apiClient.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('smartheart_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+export const getPatients = async () => {
+  const response = await apiClient.get('/patients');
+  return response.data;
+};
+
+export const getStats = async (userId = null) => {
+  const url = userId ? `/sessions/stats?user_id=${userId}` : '/sessions/stats';
+  const response = await apiClient.get(url);
+  return response.data;
+};
+
+export const getSessions = async (userId = null) => {
+  const url = userId ? `/sessions?user_id=${userId}` : '/sessions';
+  const response = await apiClient.get(url);
+  return response.data.sessions;
+};
+
+export const getSessionAnalysis = async (sessionId) => {
+  const response = await apiClient.get(`/analysis/${sessionId}`);
+  return response.data;
+};
+
+export const getSessionSignal = async (sessionId) => {
+  const response = await apiClient.get(`/sessions/${sessionId}/signal`);
+  return response.data;
+};
+
+export const getSessionBeats = async (sessionId) => {
+  const response = await apiClient.get(`/sessions/${sessionId}/beats`);
+  return response.data.beats;
+};
+
+export const login = async (email, password) => {
+  const response = await apiClient.post('/auth/login', { email, password });
+  return response.data;
+};
+
+export const register = async ({ email, phone, password, full_name, role_id }) => {
+  const response = await apiClient.post('/auth/register', {
+    email,
+    phone: phone || null,
+    password,
+    full_name,
+    role_id,
+  });
+  return response.data;
+};
+
+export const getProfileMe = async () => {
+  const response = await apiClient.get('/auth/me');
+  return response.data;
+};
