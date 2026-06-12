@@ -35,6 +35,8 @@ services:
       - "8000:8000"
     environment:
       DATABASE_URL: postgresql://myuser:mypassword@db:5432/smartheart_db
+      ENABLE_LLM_EXPLANATION: ${ENABLE_LLM_EXPLANATION:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes:
       - ./storage:/app/storage
       - ./artifacts:/app/artifacts

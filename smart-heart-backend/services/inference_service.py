@@ -525,6 +525,62 @@ class InferenceService:
                 risk_level = RiskLevel.MODERATE
                 recommendation = "Premature Ventricular Contractions (PVC) detected. Consult a physician if experiencing palpitations."
                 summary = f"Hybrid AI detected PVC arrhythmia ({top_prob*100:.1f}% confidence, {conf_category}). Recommended follow-up ECG assessment."
+
+            # Compute avg_heart_rate from all rr_features for this session early
+            all_hr_values = [
+                wa["morphology_features"].get("beats_indices", [])
+                for wa in window_analyses
+            ]
+            all_rr_secs = []
+            for beats_in_win in all_hr_values:
+                if len(beats_in_win) >= 2:
+                    rrs = np.diff(beats_in_win) / 100.0  # samples → seconds @ 100Hz
+                    all_rr_secs.extend(rrs.tolist())
+
+            if all_rr_secs:
+                avg_rr = float(np.mean(all_rr_secs))
+                computed_hr = round(60.0 / avg_rr, 1) if avg_rr > 0 else None
+            else:
+                computed_hr = None
+
+            # --- Clinical Gemini LLM Integration ---
+            from services.gemini_service import GeminiService
+            from datetime import date
+            
+            try:
+                session_row = db.query(EcgSession).filter(EcgSession.session_id == session_id).first()
+                from database.models import User
+                user_record = db.query(User).filter(User.user_id == session_row.user_id).first() if session_row else None
+                user_age = None
+                user_gender = "Unknown"
+                if user_record:
+                    user_gender = user_record.gender or "Unknown"
+                    if user_record.date_of_birth:
+                        today = date.today()
+                        user_age = today.year - user_record.date_of_birth.year - ((today.month, today.day) < (user_record.date_of_birth.month, user_record.date_of_birth.day))
+                
+                # Fetch maximum values across windows
+                p_abn_max = float(max(wa["morphology_features"]["p_abn_max"] for wa in window_analyses)) if window_analyses else 0.0
+                qrs_abn_ratio = float(max(wa["morphology_features"]["qrs_abn_ratio"] for wa in window_analyses)) if window_analyses else 0.0
+                t_abn_max = float(max(wa["morphology_features"]["t_abn_max"] for wa in window_analyses)) if window_analyses else 0.0
+                
+                # Call LLM Service
+                llm_explanation = GeminiService.generate_clinical_explanation(
+                    age=user_age,
+                    gender=user_gender,
+                    predicted_label=final_label,
+                    confidence=confidence_val,
+                    p_abn_max=p_abn_max,
+                    qrs_abn_ratio=qrs_abn_ratio,
+                    t_abn_max=t_abn_max,
+                    avg_hr=computed_hr or 70.0
+                )
+                
+                if llm_explanation:
+                    recommendation = llm_explanation
+                    logger.info("[InferenceService] Overwrote recommendation with Gemini LLM explanation.")
+            except Exception as le:
+                logger.error(f"[InferenceService] Failed to obtain LLM explanation (falling back to static template): {le}")
             
         session_result = SessionResult(
             result_id=f"res_{uuid.uuid4().hex[:8]}",
@@ -542,22 +598,6 @@ class InferenceService:
         # ─────────────────────────────────────────────────────
         # Update ecg_sessions with computed avg_heart_rate and signal_quality
         # ─────────────────────────────────────────────────────
-        # Compute avg_heart_rate from all rr_features for this session
-        all_hr_values = [
-            wa["morphology_features"].get("beats_indices", [])
-            for wa in window_analyses
-        ]
-        all_rr_secs = []
-        for beats_in_win in all_hr_values:
-            if len(beats_in_win) >= 2:
-                rrs = np.diff(beats_in_win) / 100.0  # samples → seconds @ 100Hz
-                all_rr_secs.extend(rrs.tolist())
-
-        if all_rr_secs:
-            avg_rr = float(np.mean(all_rr_secs))
-            computed_hr = round(60.0 / avg_rr, 1) if avg_rr > 0 else None
-        else:
-            computed_hr = None
 
         # Determine signal_quality label from confidence + stability
         if confidence_val >= 0.90 and avg_stability >= 0.80:
@@ -570,7 +610,6 @@ class InferenceService:
             computed_quality = "Poor"
 
         # Apply update to the ecg_sessions row
-        from database.models import EcgSession
         session_row = db.query(EcgSession).filter(EcgSession.session_id == session_id).first()
         if session_row:
             session_row.avg_heart_rate = computed_hr
