@@ -252,8 +252,8 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
             sessionId: session.sessionId,
             deviceId: '22222222-2222-2222-2222-222222222222',
             userId: session.userId,
-            startTime: session.timestamp,
-            endTime: DateTime.now().toUtc().toIso8601String(),
+            startTime: DateTime.parse(session.timestamp).toUtc().toIso8601String(),
+            endTime: DateTime.parse(session.timestamp).add(Duration(seconds: session.durationSeconds)).toUtc().toIso8601String(),
             sourceSamplingRate: session.samplingRate,
             mobileSqiScore: _sessionWindowResults.isNotEmpty
                 ? MobileSqiService().calculateSessionQualityRatio(_sessionWindowResults)

@@ -99,11 +99,20 @@ class SessionProvider extends ChangeNotifier {
 
               await _sessionRepository.saveSession(newSession);
               updatedAny = true;
-            } else if (existing.aiLabel == null && item['ai_label'] != null) {
-              // Update existing local session with newly analyzed AI results
+            } else if (existing.durationSeconds < 0 || (existing.aiLabel == null && item['ai_label'] != null)) {
+              // Parse cloud times to correct the duration or add AI labels
+              final startTimeStr = item['start_time'] as String? ?? item['timestamp'] as String? ?? DateTime.now().toIso8601String();
+              final startTime = DateTime.tryParse(startTimeStr);
+              final endTimeStr = item['end_time'] as String? ?? '';
+              final endTime = DateTime.tryParse(endTimeStr);
+              final duration = startTime != null && endTime != null
+                  ? endTime.difference(startTime).inSeconds
+                  : (item['duration_seconds'] as num? ?? 60).toInt();
+
               final updatedSession = existing.copyWith(
-                aiLabel: item['ai_label'] as String?,
-                aiConfidence: (item['ai_confidence'] as num?)?.toDouble(),
+                durationSeconds: duration >= 0 ? duration : existing.durationSeconds,
+                aiLabel: item['ai_label'] as String? ?? existing.aiLabel,
+                aiConfidence: (item['ai_confidence'] as num?)?.toDouble() ?? existing.aiConfidence,
               );
               await _sessionRepository.saveSession(updatedSession);
               updatedAny = true;
