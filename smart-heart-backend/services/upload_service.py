@@ -19,6 +19,16 @@ class UploadService:
     @staticmethod
     def process_upload(db: Session, request: SessionUploadRequest) -> SessionUploadResponse:
         
+        # STEP 0: Check if session already exists in DB (Idempotency)
+        existing_session = db.query(EcgSession).filter(EcgSession.session_id == request.session_id).first()
+        if existing_session:
+            logger.info(f"Session {request.session_id} already exists in DB. Returning success to client.")
+            return SessionUploadResponse(
+                status="success",
+                message="Session already exists. Synced.",
+                session_id=request.session_id
+            )
+        
         # STEP 1: Storage Layer (Save File & Metadata)
         try:
             storage_uri, checksum = StorageService.save_ecg_signal(
