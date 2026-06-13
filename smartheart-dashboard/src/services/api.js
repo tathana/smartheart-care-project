@@ -1,6 +1,11 @@
 import axios from 'axios';
 
-const API_BASE_URL = `http://${window.location.hostname}:8000/v1`;
+// Detect if running in local Vite development server or production environment
+const isDev = window.location.port === '5173' || window.location.port === '3000';
+const API_BASE_URL = isDev
+  ? `http://${window.location.hostname}:8000/v1`
+  : `${window.location.protocol}//${window.location.host}/v1`;
+
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
