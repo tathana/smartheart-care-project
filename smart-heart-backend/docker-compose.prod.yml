@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  # ─────────────────────────────────────────
+  # DATABASE: TimescaleDB (PostgreSQL 15)
+  # ─────────────────────────────────────────
+  db:
+    image: timescale/timescaledb:latest-pg15
+    container_name: smartheart_db_prod
+    restart: always
+    environment:
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mysecurepassword  # <-- รบกวนคุณหมอเปลี่ยนเป็นรหัสผ่านที่ปลอดภัยเมื่อขึ้น Cloud จริง
+      POSTGRES_DB: smartheart_db
+    volumes:
+      - db_data_prod:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U myuser -d smartheart_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    # ความปลอดภัย: ไม่เปิดพอร์ต 5432 ออกอินเทอร์เน็ต เพื่อป้องกันการโจมตีฐานข้อมูลโดยตรง
+
+  # ─────────────────────────────────────────
+  # API: SmartHeart FastAPI Backend & AI
+  # ─────────────────────────────────────────
+  api:
+    build: .
+    container_name: smartheart_api_prod
+    restart: always
+    environment:
+      DATABASE_URL: postgresql://myuser:mysecurepassword@db:5432/smartheart_db
+      ENABLE_LLM_EXPLANATION: ${ENABLE_LLM_EXPLANATION:-true}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+    volumes:
+      - ./storage:/app/storage
+      - ./artifacts:/app/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # ─────────────────────────────────────────
+  # GATEWAY & WEB: Nginx Reverse Proxy
+  # ─────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: smartheart_nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./../smartheart-dashboard/dist:/usr/share/nginx/html:ro
+      # ตัวเลือกสำหรับ Let's Encrypt SSL (สามารถเอาคอมเมนต์ออกเมื่อรัน Certbot แล้ว)
+      # - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db_data_prod:
