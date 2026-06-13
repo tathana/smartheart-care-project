@@ -60,8 +60,8 @@ services:
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./../smartheart-dashboard/dist:/usr/share/nginx/html:ro
-      # ตัวเลือกสำหรับ Let's Encrypt SSL (สามารถเอาคอมเมนต์ออกเมื่อรัน Certbot แล้ว)
-      # - /etc/letsencrypt:/etc/letsencrypt:ro
+      # Let's Encrypt SSL Certificates mount
+      - /etc/letsencrypt:/etc/letsencrypt:ro
     depends_on:
       api:
         condition: service_healthy
