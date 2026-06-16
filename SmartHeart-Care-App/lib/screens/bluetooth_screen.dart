@@ -82,20 +82,37 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
     super.dispose();
   }
 
-  Future<void> _checkPermissions() async {
+  Future<bool> _checkPermissions() async {
     // Basic permissions for Android 12+ (Scan/Connect) & Location
-    await [
+    final statuses = await [
       Permission.location,
       Permission.bluetoothScan,
       Permission.bluetoothConnect,
       Permission.bluetooth,
     ].request();
 
-    // Note: In real app, check statuses and show dialog if denied.
+    final scanGranted = statuses[Permission.bluetoothScan]?.isGranted ?? true;
+    final connectGranted =
+        statuses[Permission.bluetoothConnect]?.isGranted ?? true;
+    final locationGranted = statuses[Permission.location]?.isGranted ?? true;
+
+    if (!scanGranted || !connectGranted || !locationGranted) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bluetooth permission is required to connect'),
+          ),
+        );
+      }
+      return false;
+    }
+
+    return true;
   }
 
   void _startScan() async {
-    await _checkPermissions();
+    final hasPermissions = await _checkPermissions();
+    if (!hasPermissions || !mounted) return;
 
     // Check if adapter is on
     if (await FlutterBluePlus.adapterState.first == BluetoothAdapterState.off) {
@@ -126,8 +143,13 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
   }
 
   void _connectDevice(BluetoothDevice device) async {
+    final hasPermissions = await _checkPermissions();
+    if (!hasPermissions || !mounted) return;
+
     // 1. Stop scanning
     await _stopScan();
+
+    if (!mounted) return;
 
     // 2. Mock connecting UI
     ScaffoldMessenger.of(
@@ -162,12 +184,14 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
         Navigator.pushReplacementNamed(context, AppRoutes.monitoring);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Connection Failed: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Connection Failed: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 

@@ -52,34 +52,64 @@ class AuthService {
     return null;
   }
 
-  /// Registers user in the cloud backend
-  Future<bool> cloudRegister({
-    required String email,
-    required String phone,
-    required String password,
-    required String fullName,
-    required String gender,
-  }) async {
-    try {
-      final dio = Dio(BaseOptions(
-        baseUrl: Endpoints.baseUrl,
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 15),
-      ));
+   /// Registers user in the cloud backend
+   Future<bool> cloudRegister({
+     required String email,
+     required String phone,
+     required String password,
+     required String fullName,
+     required String gender,
+   }) async {
+     try {
+       final dio = Dio(BaseOptions(
+         baseUrl: Endpoints.baseUrl,
+         connectTimeout: const Duration(seconds: 15),
+         receiveTimeout: const Duration(seconds: 15),
+       ));
 
-      final response = await dio.post('/v1/auth/register', data: {
-        'email': email,
-        'phone': phone,
-        'password': password,
-        'full_name': fullName,
-        'role_id': 'role_patient',
-        'gender': gender,
-      });
+       final response = await dio.post('/v1/auth/register', data: {
+         'email': email,
+         'phone': phone,
+         'password': password,
+         'full_name': fullName,
+         'role_id': 'role_patient',
+         'gender': gender,
+       });
 
-      return response.statusCode == 201;
-    } catch (e) {
-      print('Cloud register failed: $e');
-      return false;
-    }
-  }
+       return response.statusCode == 201;
+     } catch (e) {
+       print('Cloud register failed: $e');
+       return false;
+     }
+   }
+
+   /// Fetches user profile from cloud backend
+   /// Returns profile data including age, gender, full_name
+   Future<Map<String, dynamic>?> cloudGetProfile() async {
+     try {
+       final token = await getToken();
+       if (token == null) {
+         print('No token available for profile fetch');
+         return null;
+       }
+
+       final dio = Dio(BaseOptions(
+         baseUrl: Endpoints.baseUrl,
+         connectTimeout: const Duration(seconds: 15),
+         receiveTimeout: const Duration(seconds: 15),
+         headers: {
+           'Authorization': 'Bearer $token',
+         },
+       ));
+
+       final response = await dio.get('/v1/auth/me');
+
+       if (response.statusCode == 200) {
+         return response.data as Map<String, dynamic>;
+       }
+     } catch (e) {
+       print('Cloud get profile failed: $e');
+     }
+     return null;
+   }
 }

@@ -1,12 +1,10 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'cloud_api_service.dart';
 import '../models/session_model.dart';
 import '../models/health_note_model.dart';
 import '../repositories/health_note_repository.dart';
 import '../repositories/sqlite_session_repository.dart';
-import '../repositories/sqlite_user_repository.dart';
 import 'network_service.dart';
 import '../features/ecg/data/models/session_upload_request.dart';
 import '../features/ecg/data/services/mobile_sqi_service.dart';
@@ -14,9 +12,7 @@ import '../features/ecg/data/services/mobile_sqi_service.dart';
 class SyncService {
   static final SyncService instance = SyncService._init();
   final SqliteSessionRepository _sessionRepo = SqliteSessionRepository();
-  final SqliteUserRepository _userRepo = SqliteUserRepository();
   final HealthNoteRepository _noteRepo = HealthNoteRepository();
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   // Concurrency Guards
   bool _isGlobalSyncing = false;
@@ -232,59 +228,13 @@ class SyncService {
 
       for (var note in pendingNotes) {
         try {
-          String? uid = note.firebaseUid;
-          if (uid == null) {
-            final sessionModel = await _sessionRepo.getSessionById("", note.sessionId);
-            if (sessionModel != null) {
-               final user = await _userRepo.getUserById(sessionModel.userId);
-               uid = user?.firebaseUid;
-            }
-          }
-
-          if (uid == null) {
-             debugPrint("SYNC ABORT: uid null for note ${note.id}"); // [LOG] Abort
-             continue; 
-          }
-
-          final notePath = 'users/$uid/sessions/${note.sessionId}/health_notes/${note.id}';
-          debugPrint("SYNC NOTE: id=${note.id} session=${note.sessionId} content='${note.content}' deleted=${note.isDeleted} uid=$uid path=$notePath"); // [LOG] Note Sync
-
-          final noteRef = _firestore
-              .collection('users')
-              .doc(uid)
-              .collection('sessions')
-              .doc(note.sessionId)
-              .collection('health_notes')
-              .doc(note.id);
-          
-          final syncData = <String, dynamic>{
-            'updatedAt': FieldValue.serverTimestamp(),
-            // regarding createdAt: we send local creation time. 
-            // merge:true ensures we don't wipe existing fields, 
-            // but sending it again ensures it's there if missing.
-            'createdAt': note.createdAt, 
-          };
-
-          if (note.isDeleted) {
-            syncData['isDeleted'] = true;
-          } else {
-            syncData['content'] = note.content;
-            syncData['isDeleted'] = false;
-          }
-
-          await noteRef.set(syncData, SetOptions(merge: true));
-          
-          // Mark Synced
           await _noteRepo.updateNoteSyncStatus(note.copyWith(
             syncStatus: SyncStatus.synced,
             syncError: null,
             lastSyncAt: DateTime.now().toIso8601String(),
-            firebaseUid: uid,
           ));
           
-          debugPrint("SYNC NOTE SUCCESS id=${note.id}");
-          // [NEW] Notify UI to refresh session (and note status)
-          debugPrint("UI REFRESH sessionId=${note.sessionId}");
+          debugPrint("SYNC NOTE SKIPPED Firebase disabled id=${note.id}");
           _sessionUpdateController.add(note.sessionId);
 
         } catch (e) {

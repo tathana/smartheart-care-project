@@ -5,6 +5,7 @@ class User {
   final String id;
   final String name;
   final String age;
+  final String gender;
   final String phone;
   final String email;
   final String passwordHash; // Stored as hash
@@ -17,6 +18,7 @@ class User {
     required this.id,
     required this.name,
     required this.age,
+    this.gender = 'Unknown',
     required this.phone,
     required this.email,
     String? password, // [FIX] Added param
@@ -45,6 +47,7 @@ class User {
     'id': id,
     'name': name,
     'age': age,
+    'gender': gender,
     'phone': phone,
     'email': email,
     'passwordHash': passwordHash,
@@ -59,6 +62,7 @@ class User {
       id: json['id'] as String,
       name: json['name'] as String,
       age: json['age'] as String,
+      gender: json['gender'] as String? ?? 'Unknown',
       phone: json['phone'] as String,
       email: (json['email'] as String?) ?? "",
       passwordHash: (json['passwordHash'] as String?) ?? (json['password'] as String?) ?? "",
@@ -75,6 +79,7 @@ class User {
       'id': id,
       'name': name,
       'age': age,
+      'gender': gender,
       'phone': phone,
       'email': email,
       'password_hash': passwordHash,
@@ -90,6 +95,7 @@ class User {
       id: map['id'] as String,
       name: map['name'] as String? ?? '',
       age: map['age'] as String? ?? '',
+      gender: map['gender'] as String? ?? 'Unknown',
       phone: map['phone'] as String,
       email: map['email'] as String? ?? '',
       passwordHash: map['password_hash'] as String,

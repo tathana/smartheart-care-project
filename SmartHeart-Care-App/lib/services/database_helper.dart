@@ -20,7 +20,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _createDB,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -28,6 +28,14 @@ class DatabaseHelper {
             await db.execute('ALTER TABLE sessions ADD COLUMN ai_label TEXT');
             await db.execute('ALTER TABLE sessions ADD COLUMN ai_confidence REAL');
             debugPrint("DatabaseHelper: Upgraded database to version 2 (added ai_label, ai_confidence)");
+          } catch (e) {
+            debugPrint("DatabaseHelper: Upgrade error: $e");
+          }
+        }
+        if (oldVersion < 3) {
+          try {
+            await db.execute("ALTER TABLE users ADD COLUMN gender TEXT DEFAULT 'Unknown'");
+            debugPrint("DatabaseHelper: Upgraded database to version 3 (added gender)");
           } catch (e) {
             debugPrint("DatabaseHelper: Upgrade error: $e");
           }
@@ -46,6 +54,7 @@ class DatabaseHelper {
         phone TEXT UNIQUE NOT NULL,
         name TEXT,
         age TEXT,
+        gender TEXT DEFAULT 'Unknown',
         email TEXT,
         password_hash TEXT NOT NULL,
         firebase_uid TEXT,

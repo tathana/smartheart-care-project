@@ -15,6 +15,7 @@ class SettingsScreen extends StatelessWidget {
         // Get profile data from database via AuthProvider
         final name = authProvider.currentUser?.name ?? "User";
         final age = authProvider.currentUser?.age ?? "--";
+        final gender = authProvider.currentUser?.gender ?? "Unknown";
         final connectedDevice = bluetoothProvider.connectedDevice;
         final isConnected = connectedDevice != null;
 
@@ -83,7 +84,7 @@ class SettingsScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Age: $age • Male',
+                              'Age: $age • $gender',
                               style: const TextStyle(
                                 fontSize: 16,
                                 color: Colors.blueGrey,

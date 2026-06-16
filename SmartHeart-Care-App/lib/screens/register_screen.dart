@@ -20,6 +20,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  String _selectedGender = 'Male';
 
   void _registerPatient() async {
     if (!_formKey.currentState!.validate()) return;
@@ -29,6 +30,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       id: const Uuid().v4(),
       name: _nameController.text.trim(),
       age: _ageController.text.trim(),
+      gender: _selectedGender,
       phone: _phoneController.text.trim(),
       email: _emailController.text.trim(),
       password: _passwordController.text.trim(),
@@ -156,6 +158,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     return 'Invalid age';
                   }
                   return null;
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+              // Gender
+              DropdownButtonFormField<String>(
+                value: _selectedGender,
+                decoration: const InputDecoration(
+                  labelText: 'Gender',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'Male', child: Text('Male')),
+                  DropdownMenuItem(value: 'Female', child: Text('Female')),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() {
+                    _selectedGender = value;
+                  });
                 },
               ),
 

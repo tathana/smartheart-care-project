@@ -74,7 +74,7 @@ class AuthProvider extends ChangeNotifier {
         phone: user.phone,
         password: user.passwordHash, // Send the SHA-256 hashed password to the cloud
         fullName: user.name,
-        gender: 'Unknown',
+        gender: user.gender,
       );
 
       if (!cloudSuccess) {
@@ -104,6 +104,7 @@ class AuthProvider extends ChangeNotifier {
         passwordHash: user.passwordHash,
         name: user.name,
         age: user.age,
+        gender: user.gender,
         firebaseUid: uid,
         cloudLinkStatus: 'linked', // Mark as linked
         createdAt: user.createdAt,
@@ -157,15 +158,22 @@ class AuthProvider extends ChangeNotifier {
         final cloudUserId = tokenData['user_id'] as String;
         final cloudFullName = tokenData['full_name'] as String;
         
-        // 2. Sync to local database
+        // 2. Fetch full profile from cloud (age, gender, etc.)
+        final profileData = await AuthService.instance.cloudGetProfile();
+        final cloudAge = profileData?['age']?.toString() ?? '0';
+        final cloudGender = profileData?['gender']?.toString() ?? 'Unknown';
+        final cloudEmail = profileData?['email']?.toString() ?? '';
+        
+        // 3. Sync to local database
         var localUser = await _userRepository.getUserById(cloudUserId);
         if (localUser == null) {
           localUser = User(
             id: cloudUserId,
             name: cloudFullName.isNotEmpty ? cloudFullName : 'User',
-            age: '0',
+            age: cloudAge,
+            gender: cloudGender,
             phone: phone,
-            email: '',
+            email: cloudEmail,
             passwordHash: localPasswordHash,
             firebaseUid: User.generateFirebaseUid(phone),
             cloudLinkStatus: 'linked',
@@ -176,10 +184,11 @@ class AuthProvider extends ChangeNotifier {
         } else {
           final updatedUser = User(
             id: localUser.id,
-            name: localUser.name,
-            age: localUser.age,
+            name: cloudFullName.isNotEmpty ? cloudFullName : localUser.name,
+            age: cloudAge,
+            gender: cloudGender,
             phone: localUser.phone,
-            email: localUser.email,
+            email: cloudEmail.isNotEmpty ? cloudEmail : localUser.email,
             passwordHash: localPasswordHash,
             firebaseUid: localUser.firebaseUid ?? User.generateFirebaseUid(phone),
             cloudLinkStatus: 'linked',

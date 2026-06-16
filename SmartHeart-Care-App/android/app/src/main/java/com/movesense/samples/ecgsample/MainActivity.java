@@ -40,48 +40,48 @@ public class MainActivity extends FlutterActivity implements MdsConnectionListen
 
         channel.setMethodCallHandler(
                 (call, result) -> {
-                    switch (call.method) {
-                        case "connect":
-                            String macAddress = call.argument("address");
-                            if (macAddress != null) {
-                                Log.i(LOG_TAG, "Connecting to: " + macAddress);
-                                mMds.connect(macAddress, this);
-                                result.success(null);
-                            } else {
-                                result.error("INVALID_ARGS", "Address is null", null);
-                            }
-                            break;
-
-                        case "disconnect":
-                            String macToDisco = call.argument("address");
-                            if (macToDisco != null) {
-                                mMds.disconnect(macToDisco);
-                                result.success(null);
-                            } else {
-                                // Fallback try disconnect current
-                                if (mConnectedSerial != null) {
+                    try {
+                        switch (call.method) {
+                            case "connect":
+                                String macAddress = call.argument("address");
+                                if (macAddress != null) {
+                                    Log.i(LOG_TAG, "Connecting to: " + macAddress);
+                                    getMds().connect(macAddress, this);
                                     result.success(null);
+                                } else {
+                                    result.error("INVALID_ARGS", "Address is null", null);
                                 }
-                            }
-                            break;
+                                break;
 
-                        case "startECG": // Reusing this name for start streaming
-                            int sampleRate = 125;
-                            if (call.hasArgument("sampleRate")) {
-                                sampleRate = call.argument("sampleRate");
-                            }
-                            startCollection(sampleRate);
-                            result.success(null);
-                            break;
+                            case "disconnect":
+                                String macToDisco = call.argument("address");
+                                if (macToDisco != null) {
+                                    getMds().disconnect(macToDisco);
+                                }
+                                result.success(null);
+                                break;
 
-                        case "stopECG":
-                            stopCollection();
-                            result.success(null);
-                            break;
+                            case "startECG": // Reusing this name for start streaming
+                                int sampleRate = 125;
+                                if (call.hasArgument("sampleRate")) {
+                                    sampleRate = call.argument("sampleRate");
+                                }
+                                startCollection(sampleRate);
+                                result.success(null);
+                                break;
 
-                        default:
-                            result.notImplemented();
-                            break;
+                            case "stopECG":
+                                stopCollection();
+                                result.success(null);
+                                break;
+
+                            default:
+                                result.notImplemented();
+                                break;
+                        }
+                    } catch (Exception e) {
+                        Log.e(LOG_TAG, "Native method failed: " + call.method, e);
+                        result.error("NATIVE_ERROR", e.getMessage(), null);
                     }
                 });
     }
@@ -90,6 +90,13 @@ public class MainActivity extends FlutterActivity implements MdsConnectionListen
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mMds = new com.movesense.mds.Mds.Builder().build(this);
+    }
+
+    private Mds getMds() {
+        if (mMds == null) {
+            mMds = new com.movesense.mds.Mds.Builder().build(this);
+        }
+        return mMds;
     }
 
     // -- MDS Subscription Logic (From ECGActivity) --
