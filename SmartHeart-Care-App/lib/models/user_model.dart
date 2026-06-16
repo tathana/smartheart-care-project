@@ -29,6 +29,21 @@ class User {
     required this.updatedAt,
   }) : this.passwordHash = password != null ? hashPassword(password) : (passwordHash ?? ""); // [FIX] Initialize hash
 
+  /// Returns calculated age if age stores a DOB date, otherwise returns age as is
+  String get displayAge {
+    try {
+      final birthDate = DateTime.parse(age);
+      final today = DateTime.now();
+      int calculatedAge = today.year - birthDate.year;
+      if (today.month < birthDate.month || (today.month == birthDate.month && today.day < birthDate.day)) {
+        calculatedAge--;
+      }
+      return calculatedAge.toString();
+    } catch (_) {
+      return age;
+    }
+  }
+
   // Helper to hash password
   static String hashPassword(String password) {
     final bytes = utf8.encode(password);

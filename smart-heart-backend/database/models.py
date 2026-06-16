@@ -21,6 +21,15 @@ class User(Base):
     gender = Column(String(20))
     date_of_birth = Column(Date)
 
+    @property
+    def age(self):
+        if not self.date_of_birth:
+            return None
+        from datetime import date
+        today = date.today()
+        calculated_age = today.year - self.date_of_birth.year - ((today.month, today.day) < (self.date_of_birth.month, self.date_of_birth.day))
+        return str(calculated_age)
+
     role = relationship("Role", back_populates="users")
     devices = relationship("Device", back_populates="user")
     sessions = relationship("EcgSession", back_populates="user")

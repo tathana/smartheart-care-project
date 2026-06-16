@@ -75,6 +75,7 @@ class AuthProvider extends ChangeNotifier {
         password: user.passwordHash, // Send the SHA-256 hashed password to the cloud
         fullName: user.name,
         gender: user.gender,
+        dateOfBirth: user.age, // Storing DOB string in the age field
       );
 
       if (!cloudSuccess) {
@@ -160,7 +161,8 @@ class AuthProvider extends ChangeNotifier {
         
         // 2. Fetch full profile from cloud (age, gender, etc.)
         final profileData = await AuthService.instance.cloudGetProfile();
-        final cloudAge = profileData?['age']?.toString() ?? '0';
+        final cloudDob = profileData?['date_of_birth']?.toString();
+        final cloudAge = (cloudDob != null && cloudDob.isNotEmpty) ? cloudDob : (profileData?['age']?.toString() ?? '0');
         final cloudGender = profileData?['gender']?.toString() ?? 'Unknown';
         final cloudEmail = profileData?['email']?.toString() ?? '';
         

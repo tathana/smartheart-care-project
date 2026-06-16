@@ -59,6 +59,7 @@ class AuthService {
      required String password,
      required String fullName,
      required String gender,
+     required String dateOfBirth,
    }) async {
      try {
        final dio = Dio(BaseOptions(
@@ -74,6 +75,7 @@ class AuthService {
          'full_name': fullName,
          'role_id': 'role_patient',
          'gender': gender,
+         'date_of_birth': dateOfBirth,
        });
 
        return response.statusCode == 201;

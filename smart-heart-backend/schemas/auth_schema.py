@@ -31,6 +31,7 @@ class UserMeResponse(BaseModel):
     role_id: str
     gender: Optional[str] = None
     date_of_birth: Optional[date] = None
+    age: Optional[str] = None
 
 class GrantPermissionRequest(BaseModel):
     email: Optional[str] = None

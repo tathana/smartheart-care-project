@@ -14,7 +14,7 @@ class SettingsScreen extends StatelessWidget {
       builder: (context, authProvider, bluetoothProvider, child) {
         // Get profile data from database via AuthProvider
         final name = authProvider.currentUser?.name ?? "User";
-        final age = authProvider.currentUser?.age ?? "--";
+        final age = authProvider.currentUser?.displayAge ?? "--";
         final gender = authProvider.currentUser?.gender ?? "Unknown";
         final connectedDevice = bluetoothProvider.connectedDevice;
         final isConnected = connectedDevice != null;

@@ -22,6 +22,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _passwordController = TextEditingController();
   String _selectedGender = 'Male';
 
+  Future<void> _selectDateOfBirth(BuildContext context) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(DateTime.now().year - 25), // Default to 25 years ago
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Colors.blue,
+              onPrimary: Colors.white,
+              onSurface: Colors.black87,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null) {
+      setState(() {
+        _ageController.text = "${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+      });
+    }
+  }
+
   void _registerPatient() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -138,24 +164,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
               const SizedBox(height: 16),
 
-              // Age
+              // Date of Birth
               TextFormField(
                 controller: _ageController,
-                keyboardType: TextInputType.number,
-                autocorrect: false,
-                enableSuggestions: false,
-                autofillHints: const [],
+                readOnly: true,
                 decoration: const InputDecoration(
-                  labelText: 'Age',
+                  labelText: 'Date of Birth',
                   border: OutlineInputBorder(),
+                  suffixIcon: Icon(Icons.calendar_today, color: Colors.blue),
+                  hintText: 'Select Date of Birth',
                 ),
+                onTap: () => _selectDateOfBirth(context),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Please enter age';
-                  }
-                  final age = int.tryParse(value);
-                  if (age == null || age <= 0) {
-                    return 'Invalid age';
+                    return 'Please select date of birth';
                   }
                   return null;
                 },
