@@ -4,7 +4,7 @@ class Endpoints {
   // เปลี่ยนแค่ _env เพื่อสลับโหมด ไม่ต้องแก้อื่น
   // ═══════════════════════════════════════════════════════════
 
-  static const _Env _env = _Env.wifi; // ← เปลี่ยนตรงนี้
+  static const _Env _env = _Env.cloud; // ← เปลี่ยนตรงนี้
 
   static String get baseUrl {
     switch (_env) {
@@ -18,7 +18,7 @@ class Endpoints {
 
       case _Env.cloud:
         // Production Cloud (อนาคต)
-        return 'https://api.smartheart.app';
+        return 'https://smartheart-care.duckdns.org';
     }
   }
 
