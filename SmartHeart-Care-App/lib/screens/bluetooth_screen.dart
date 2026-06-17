@@ -3,6 +3,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'dart:async';
+import 'dart:io';
 import '../routes/app_routes.dart';
 import '../widgets/bottom_nav.dart';
 import '../providers/bluetooth_provider.dart';
@@ -83,7 +84,7 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
   }
 
   Future<bool> _checkPermissions() async {
-    // Basic permissions for Android 12+ (Scan/Connect) & Location
+    // Request permissions dynamically
     final statuses = await [
       Permission.location,
       Permission.bluetoothScan,
@@ -91,28 +92,43 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
       Permission.bluetooth,
     ].request();
 
-    final scanGranted = statuses[Permission.bluetoothScan]?.isGranted ?? true;
-    final connectGranted =
-        statuses[Permission.bluetoothConnect]?.isGranted ?? true;
-    final locationGranted = statuses[Permission.location]?.isGranted ?? true;
+    final locationGranted = statuses[Permission.location]?.isGranted ?? false;
+    final scanGranted = statuses[Permission.bluetoothScan]?.isGranted ?? false;
+    final connectGranted = statuses[Permission.bluetoothConnect]?.isGranted ?? false;
 
-    if (!scanGranted || !connectGranted || !locationGranted) {
+    if (!locationGranted || !scanGranted || !connectGranted) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Bluetooth permission is required to connect'),
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Permissions Required'),
+            content: const Text(
+              'This app requires Bluetooth and Location permissions to scan and connect to Movesense devices. Please grant them in your device settings.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  openAppSettings();
+                },
+                child: const Text('Open Settings'),
+              ),
+            ],
           ),
         );
       }
       return false;
     }
-
     return true;
   }
 
   void _startScan() async {
     final hasPermissions = await _checkPermissions();
-    if (!hasPermissions || !mounted) return;
+    if (!hasPermissions) return;
 
     // Check if adapter is on
     if (await FlutterBluePlus.adapterState.first == BluetoothAdapterState.off) {
@@ -143,13 +159,8 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
   }
 
   void _connectDevice(BluetoothDevice device) async {
-    final hasPermissions = await _checkPermissions();
-    if (!hasPermissions || !mounted) return;
-
     // 1. Stop scanning
     await _stopScan();
-
-    if (!mounted) return;
 
     // 2. Mock connecting UI
     ScaffoldMessenger.of(
@@ -184,14 +195,12 @@ class _BluetoothScreenState extends State<BluetoothScreen> {
         Navigator.pushReplacementNamed(context, AppRoutes.monitoring);
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Connection Failed: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Connection Failed: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 

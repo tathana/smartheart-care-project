@@ -1,6 +1,7 @@
 import logging
 import uuid
 from sqlalchemy.orm import Session
+from fastapi import BackgroundTasks
 from schemas.upload_schema import SessionUploadRequest, SessionUploadResponse
 from schemas.common_schema import SessionStatus
 from database.models import EcgSession, EcgRawReference, HealthNote
@@ -17,7 +18,7 @@ class UploadService:
     """
 
     @staticmethod
-    def process_upload(db: Session, request: SessionUploadRequest) -> SessionUploadResponse:
+    def process_upload(db: Session, request: SessionUploadRequest, background_tasks: BackgroundTasks) -> SessionUploadResponse:
         
         # STEP 0: Check if session already exists in DB (Idempotency)
         existing_session = db.query(EcgSession).filter(EcgSession.session_id == request.session_id).first()
@@ -93,11 +94,22 @@ class UploadService:
             
             raise ValueError(f"Database transaction failed. File rolled back. Detail: {str(e)}")
 
-        # STEP 3.5: Run Fake AI Pipeline (Synchronous for now)
+        # STEP 3.5: Run AI Pipeline in Background
         try:
-            InferenceService.process_session(db, request.session_id)
+            def run_background_inference(session_id: str):
+                from database.session import SessionLocal
+                bg_db = SessionLocal()
+                try:
+                    InferenceService.process_session(bg_db, session_id)
+                except Exception as e:
+                    logger.error(f"Background AI inference failed for session {session_id}: {e}")
+                finally:
+                    bg_db.close()
+
+            background_tasks.add_task(run_background_inference, request.session_id)
+            logger.info(f"AI Inference queued in background for session {request.session_id}")
         except Exception as e:
-            logger.error(f"Inference pipeline failed, but upload succeeded: {e}")
+            logger.error(f"Failed to queue background inference: {e}")
 
         # STEP 4: Return Standardized Response
         return SessionUploadResponse(

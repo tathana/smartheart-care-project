@@ -40,48 +40,79 @@ public class MainActivity extends FlutterActivity implements MdsConnectionListen
 
         channel.setMethodCallHandler(
                 (call, result) -> {
-                    try {
-                        switch (call.method) {
-                            case "connect":
-                                String macAddress = call.argument("address");
-                                if (macAddress != null) {
-                                    Log.i(LOG_TAG, "Connecting to: " + macAddress);
-                                    getMds().connect(macAddress, this);
+                    switch (call.method) {
+                        case "connect":
+                            String macAddress = call.argument("address");
+                            if (macAddress != null) {
+                                Log.i(LOG_TAG, "Connecting to: " + macAddress);
+                                try {
+                                    if (mMds == null) {
+                                        Log.w(LOG_TAG, "mMds was null. Initializing now.");
+                                        mMds = new com.movesense.mds.Mds.Builder().build(getApplicationContext());
+                                    }
+                                    mMds.connect(macAddress, MainActivity.this);
+                                    result.success(null);
+                                } catch (SecurityException e) {
+                                    Log.e(LOG_TAG, "SecurityException (missing Bluetooth permissions?): " + e.getMessage(), e);
+                                    result.error("PERMISSION_DENIED", "Missing Bluetooth scan/connect permissions. Please grant permissions in Settings. Error: " + e.getMessage(), null);
+                                } catch (Throwable e) {
+                                    Log.e(LOG_TAG, "Throwable during mMds.connect: " + e.getMessage(), e);
+                                    result.error("CONNECT_FAILED", "Failed to connect: " + e.getMessage(), null);
+                                }
+                            } else {
+                                result.error("INVALID_ARGS", "Address is null", null);
+                            }
+                            break;
+
+                        case "disconnect":
+                            String macToDisco = call.argument("address");
+                            if (macToDisco != null) {
+                                try {
+                                    if (mMds != null) {
+                                        mMds.disconnect(macToDisco);
+                                    }
+                                    result.success(null);
+                                } catch (Exception e) {
+                                    Log.e(LOG_TAG, "Exception during mMds.disconnect: " + e.getMessage(), e);
+                                    result.error("DISCONNECT_FAILED", "Failed to disconnect: " + e.getMessage(), null);
+                                }
+                            } else {
+                                // Fallback try disconnect current
+                                if (mConnectedSerial != null) {
                                     result.success(null);
                                 } else {
                                     result.error("INVALID_ARGS", "Address is null", null);
                                 }
-                                break;
+                            }
+                            break;
 
-                            case "disconnect":
-                                String macToDisco = call.argument("address");
-                                if (macToDisco != null) {
-                                    getMds().disconnect(macToDisco);
-                                }
-                                result.success(null);
-                                break;
-
-                            case "startECG": // Reusing this name for start streaming
-                                int sampleRate = 125;
-                                if (call.hasArgument("sampleRate")) {
-                                    sampleRate = call.argument("sampleRate");
-                                }
+                        case "startECG": // Reusing this name for start streaming
+                            int sampleRate = 125;
+                            if (call.hasArgument("sampleRate")) {
+                                sampleRate = call.argument("sampleRate");
+                            }
+                            try {
                                 startCollection(sampleRate);
                                 result.success(null);
-                                break;
+                            } catch (Exception e) {
+                                Log.e(LOG_TAG, "Exception during startCollection: " + e.getMessage(), e);
+                                result.error("START_ECG_FAILED", "Failed to start ECG: " + e.getMessage(), null);
+                            }
+                            break;
 
-                            case "stopECG":
+                        case "stopECG":
+                            try {
                                 stopCollection();
                                 result.success(null);
-                                break;
+                            } catch (Exception e) {
+                                Log.e(LOG_TAG, "Exception during stopCollection: " + e.getMessage(), e);
+                                result.error("STOP_ECG_FAILED", "Failed to stop ECG: " + e.getMessage(), null);
+                            }
+                            break;
 
-                            default:
-                                result.notImplemented();
-                                break;
-                        }
-                    } catch (Exception e) {
-                        Log.e(LOG_TAG, "Native method failed: " + call.method, e);
-                        result.error("NATIVE_ERROR", e.getMessage(), null);
+                        default:
+                            result.notImplemented();
+                            break;
                     }
                 });
     }
@@ -89,14 +120,7 @@ public class MainActivity extends FlutterActivity implements MdsConnectionListen
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        mMds = new com.movesense.mds.Mds.Builder().build(this);
-    }
-
-    private Mds getMds() {
-        if (mMds == null) {
-            mMds = new com.movesense.mds.Mds.Builder().build(this);
-        }
-        return mMds;
+        mMds = new com.movesense.mds.Mds.Builder().build(getApplicationContext());
     }
 
     // -- MDS Subscription Logic (From ECGActivity) --
@@ -127,12 +151,15 @@ public class MainActivity extends FlutterActivity implements MdsConnectionListen
                 strContract, new MdsNotificationListener() {
                     @Override
                     public void onNotification(String data) {
-                        // Log.d(LOG_TAG, "ECG Data: " + data);
-                        ECGResponse ecgResponse = new Gson().fromJson(data, ECGResponse.class);
-                        if (ecgResponse != null) {
-                            for (int sample : ecgResponse.body.samples) {
-                                ECGBridge.sendSample(sample);
+                        try {
+                            ECGResponse ecgResponse = new Gson().fromJson(data, ECGResponse.class);
+                            if (ecgResponse != null && ecgResponse.body != null && ecgResponse.body.samples != null) {
+                                for (int sample : ecgResponse.body.samples) {
+                                    ECGBridge.sendSample(sample);
+                                }
                             }
+                        } catch (Exception e) {
+                            Log.e(LOG_TAG, "Error parsing ECG response: " + e.getMessage(), e);
                         }
                     }
 
@@ -161,10 +188,14 @@ public class MainActivity extends FlutterActivity implements MdsConnectionListen
                     @Override
                     public void onNotification(String data) {
                         Log.d(LOG_TAG, "HR Data: " + data);
-                        HRResponse hrResponse = new Gson().fromJson(data, HRResponse.class);
-                        if (hrResponse != null) {
-                            int hr = (int) hrResponse.body.average;
-                            ECGBridge.sendHR(hr);
+                        try {
+                            HRResponse hrResponse = new Gson().fromJson(data, HRResponse.class);
+                            if (hrResponse != null && hrResponse.body != null) {
+                                int hr = (int) hrResponse.body.average;
+                                ECGBridge.sendHR(hr);
+                            }
+                        } catch (Exception e) {
+                            Log.e(LOG_TAG, "Error parsing HR response: " + e.getMessage(), e);
                         }
                     }
 

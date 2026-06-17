@@ -1,6 +1,6 @@
 import logging
 import uuid
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
 from database.session import get_db
 from schemas.upload_schema import SessionUploadRequest, SessionUploadResponse
@@ -309,14 +309,14 @@ def list_patients(db: Session = Depends(get_db), current_user: User = Depends(ge
 # --- ECG Session Endpoints ---
 
 @app.post("/v1/sessions", response_model=SessionUploadResponse, status_code=status.HTTP_201_CREATED, tags=["Sessions"])
-def upload_session(request: SessionUploadRequest, db: Session = Depends(get_db)):
+def upload_session(request: SessionUploadRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """
     Uploads a new ECG session from the mobile app.
     Unsecured endpoint (or could check current_user, but keep open for sync ease)
     """
     logger.info(f"Received upload request for session: {request.session_id}")
     try:
-        response = UploadService.process_upload(db=db, request=request)
+        response = UploadService.process_upload(db=db, request=request, background_tasks=background_tasks)
         return response
     except ValueError as ve:
         logger.error(f"Validation or Processing Error for {request.session_id}: {ve}")

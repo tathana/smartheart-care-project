@@ -61,7 +61,7 @@ flutter {
 dependencies {
 	implementation fileTree(dir: 'libs', include: ['*.jar'])
 	implementation(name: 'mdslib-3.33.1-release', ext: 'aar')
-	implementation 'com.polidea.rxandroidble2:rxandroidble:1.10.2'
+	implementation 'com.polidea.rxandroidble2:rxandroidble:1.17.0'
 	implementation 'io.reactivex.rxjava2:rxandroid:2.1.1'
 	implementation 'io.reactivex.rxjava2:rxjava:2.2.8'
 	implementation 'com.google.code.gson:gson:2.8.0'
