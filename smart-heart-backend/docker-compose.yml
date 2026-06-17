@@ -52,3 +52,4 @@ services:
 
 volumes:
   db_data:
+    name: smart-heart-backend_db_data_prod
