@@ -154,9 +154,8 @@ const SessionDetail = () => {
         </div>
       </div>
 
-      {/* ── Beat-Level Morphology + 10s Rhythm Classifiers (not shown if refused) ── */}
-      {!isRefused && (
-        <>
+      {/* ── Beat-Level Morphology + 10s Rhythm Classifiers (always shown) ── */}
+      <>
           {/* Morphology Analysis */}
           <div className="section-title mt-top">
             <Zap size={24} className="icon-cyan" />
@@ -270,7 +269,6 @@ const SessionDetail = () => {
             </div>
           </div>
         </>
-      )}
 
       {/* ── Beat Drill-Down Panel ── */}
       {showBeats && (

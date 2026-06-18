@@ -257,6 +257,7 @@ class InferenceService:
         """
         Persists the inference results across Windows and generates a dynamic Session summary.
         """
+        computed_hr = None
         for wa in window_analyses:
             window_id = f"win_{uuid.uuid4().hex[:8]}"
             
@@ -430,37 +431,42 @@ class InferenceService:
         refuse_reason = None
         
         # Prepare safety audit log (PRIORITY 1)
+        # Note: Thresholds are expressed as Passing Criteria for clinical clarity.
         safety_audit = {
             "session_id": session_id,
             "gate_version": "v1.0.0-clinical-freeze",
-            "flatline": {"threshold": "< 0.05", "observed": round(float(np.std(raw_signal)), 4), "status": "PASSED"},
-            "mobile_sqi": {"threshold": "< 0.60", "observed": round(float(reliability_score), 2), "status": "PASSED"},
-            "beats_count": {"threshold": "< 3", "observed": int(all_beats_count), "status": "PASSED"},
-            "stability": {"threshold": "< 0.35", "observed": round(float(avg_stability), 4), "status": "PASSED"},
-            "uncertainty": {"threshold": "> 0.65", "observed": round(float(uncertainty), 4), "status": "PASSED"},
+            "flatline": {"threshold": ">= 0.05", "observed": round(float(np.std(raw_signal)), 4), "status": "PASSED"},
+            "mobile_sqi": {"threshold": "> 0.60", "observed": round(float(reliability_score), 2), "status": "PASSED"},
+            "beats_count": {"threshold": ">= 3", "observed": int(all_beats_count), "status": "PASSED"},
+            "stability": {"threshold": "> 0.35", "observed": round(float(avg_stability), 4), "status": "PASSED"},
+            "uncertainty": {"threshold": "< 0.65", "observed": round(float(uncertainty), 4), "status": "PASSED"},
             "decision": "PASSED"
         }
 
+        failed_reasons = []
         if np.std(raw_signal) < 0.05:
-            refuse_reason = "Flatline detected. ECG sensor appears to be disconnected."
+            failed_reasons.append("Flatline detected. ECG sensor appears to be disconnected.")
             safety_audit["flatline"]["status"] = "FAILED"
             safety_audit["decision"] = "REFUSED"
-        elif reliability_score < 0.60:
-            refuse_reason = f"Mobile SQI check failed (Quality Index: {reliability_score:.2f} < 0.60)."
+        if reliability_score < 0.60:
+            failed_reasons.append(f"Mobile SQI check failed (Quality Index: {reliability_score:.2f} < 0.60).")
             safety_audit["mobile_sqi"]["status"] = "FAILED"
             safety_audit["decision"] = "REFUSED"
-        elif all_beats_count < 3:
-            refuse_reason = "Insufficient heartbeats detected across the recording."
+        if all_beats_count < 3:
+            failed_reasons.append("Insufficient heartbeats detected across the recording.")
             safety_audit["beats_count"]["status"] = "FAILED"
             safety_audit["decision"] = "REFUSED"
-        elif avg_stability < 0.35:
-            refuse_reason = "Extremely low signal stability / excessive motion artifacts."
+        if avg_stability < 0.35:
+            failed_reasons.append("Extremely low signal stability / excessive motion artifacts.")
             safety_audit["stability"]["status"] = "FAILED"
             safety_audit["decision"] = "REFUSED"
-        elif uncertainty > 0.65:
-            refuse_reason = "AI model predictions exhibit excessively high uncertainty."
+        if uncertainty > 0.65:
+            failed_reasons.append("AI model predictions exhibit excessively high uncertainty.")
             safety_audit["uncertainty"]["status"] = "FAILED"
             safety_audit["decision"] = "REFUSED"
+
+        if failed_reasons:
+            refuse_reason = " | ".join(failed_reasons)
 
         # Log safety audit in structured JSON format
         logger.info(f"[SafetyGateAudit] {json.dumps(safety_audit)}")

@@ -40,7 +40,7 @@ class EcgRepository {
         // Assuming backend returns status in lowercase
         final status = analysis.status.toLowerCase();
         
-        if (status == 'completed' || status == 'failed') {
+        if (status == 'completed' || status == 'failed' || status == 'refused') {
           return analysis;
         }
       } on ApiException catch (e) {
