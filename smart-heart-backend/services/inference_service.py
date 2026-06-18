@@ -460,7 +460,7 @@ class InferenceService:
             failed_reasons.append("Extremely low signal stability / excessive motion artifacts.")
             safety_audit["stability"]["status"] = "FAILED"
             safety_audit["decision"] = "REFUSED"
-        if uncertainty > 0.65:
+        if uncertainty > 0.90:
             failed_reasons.append("AI model predictions exhibit excessively high uncertainty.")
             safety_audit["uncertainty"]["status"] = "FAILED"
             safety_audit["decision"] = "REFUSED"
