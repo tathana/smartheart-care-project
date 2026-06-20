@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 from .common_schema import PredictionLabel
 
 class WindowRrFeatureSchema(BaseModel):
@@ -29,6 +29,13 @@ class WindowAiAnalysisSchema(BaseModel):
     prediction_label: PredictionLabel
     reasoning_message: Optional[str]
 
+class LateFusionSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    rhythm_features: List[float]
+    morphology_features: List[float]
+    rhythm_contribution: float
+    morphology_contribution: float
+
 class WindowAnalysisSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -40,3 +47,5 @@ class WindowAnalysisSchema(BaseModel):
     abnormal_beat_count: int = 0
     rr_feature: Optional[WindowRrFeatureSchema] = None
     ai_analysis: Optional[WindowAiAnalysisSchema] = None
+    late_fusion: Optional[LateFusionSchema] = None
+

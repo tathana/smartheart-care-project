@@ -2,7 +2,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from typing import List, Optional
 from .common_schema import RiskLevel, PredictionLabel, SessionStatus
-from .window_schema import WindowAnalysisSchema
+from .window_schema import WindowAnalysisSchema, LateFusionSchema
 
 class SummarySchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -50,12 +50,6 @@ class BeatMorphologySchema(BaseModel):
     qrs_abnormality_avg: float
     t_abnormality_avg: float
 
-class LateFusionSchema(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    rhythm_features: List[float]
-    morphology_features: List[float]
-    rhythm_contribution: float
-    morphology_contribution: float
 
 class AIAnalysisResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)

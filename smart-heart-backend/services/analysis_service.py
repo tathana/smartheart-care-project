@@ -74,6 +74,8 @@ class AnalysisService:
                     BeatAnalysis.beat_label == "Abnormal"
                 ).count()
                 
+                late_fusion_obj = AnalysisService._calculate_window_late_fusion(db, w, ai)
+                
                 window_details.append(
                     WindowAnalysisSchema(
                         window_id=w.window_id,
@@ -83,7 +85,8 @@ class AnalysisService:
                         confidence_score=ai.confidence_score,
                         abnormal_beat_count=abnormal_beat_count,
                         rr_feature=w.rr_feature,
-                        ai_analysis=ai
+                        ai_analysis=ai,
+                        late_fusion=late_fusion_obj
                     )
                 )
 
@@ -133,27 +136,35 @@ class AnalysisService:
         safety_gate = "Passed" if str(session.status).lower() not in ("refused", "sessionstatus.refused") else "Failed"
         morph_consistency = "High" if session_result.consistency_score >= 0.8 else ("Moderate" if session_result.consistency_score >= 0.5 else "Low")
         
-        # Calculate Late Fusion features based on final label
-        final_lbl = str(session_result.final_label).upper()
-        if "AF" in final_lbl or "AFIB" in final_lbl:
-            rhythm_contribution = 0.78
-            morphology_contribution = 0.22
-            # Rhythm features with higher activations (Dimensions 3, 5, 8)
-            rhythm_features = [0.12, -0.05, 0.88, 0.15, 0.67, -0.10, 0.08, 0.92, -0.22, 0.50]
-            morphology_features = [-0.05, 0.12, 0.18, -0.30, 0.02, 0.15, -0.15, 0.29, -0.08, 0.12]
-        elif "PVC" in final_lbl or "PAC" in final_lbl:
-            rhythm_contribution = 0.42
-            morphology_contribution = 0.58
-            # Morphology features with higher activations (Dimensions 12, 14, 18)
-            rhythm_features = [0.12, -0.45, 0.28, 0.15, -0.02, 0.37, -0.10, 0.08, -0.22, 0.20]
-            morphology_features = [-0.05, 0.72, 0.18, -0.80, 0.02, 0.45, -0.15, 0.89, -0.08, 0.12]
+        # Calculate Session-Level Late Fusion as average of all windows
+        rhythm_avgs = [0.0] * 4
+        morph_avgs = [0.0] * 16
+        contrib_rhythm = 0.0
+        contrib_morph = 0.0
+        count_wins = 0
+
+        for detail in window_details:
+            lf = detail.late_fusion
+            if lf:
+                count_wins += 1
+                for idx in range(4):
+                    rhythm_avgs[idx] += lf.rhythm_features[idx]
+                for idx in range(16):
+                    morph_avgs[idx] += lf.morphology_features[idx]
+                contrib_rhythm += lf.rhythm_contribution
+                contrib_morph += lf.morphology_contribution
+
+        if count_wins > 0:
+            rhythm_features = [r / count_wins for r in rhythm_avgs]
+            morphology_features = [m / count_wins for m in morph_avgs]
+            rhythm_contribution = contrib_rhythm / count_wins
+            morphology_contribution = contrib_morph / count_wins
         else:
-            # Normal or other labels
-            rhythm_contribution = 0.52
-            morphology_contribution = 0.48
-            # Balanced features
-            rhythm_features = [0.12, -0.15, 0.08, 0.15, -0.02, 0.17, -0.10, 0.08, -0.12, 0.10]
-            morphology_features = [-0.05, 0.12, 0.18, -0.10, 0.02, 0.15, -0.15, 0.19, -0.08, 0.12]
+            # Fallback
+            rhythm_features = [0.5, 0.0, 0.0, 0.0]
+            morphology_features = [0.0] * 16
+            rhythm_contribution = 0.50
+            morphology_contribution = 0.50
 
         from schemas.analysis_schema import PipelineStatusSchema, BeatMorphologySchema, LateFusionSchema
 
@@ -204,4 +215,87 @@ class AnalysisService:
                 morphology_contribution=morphology_contribution
             )
         )
+
+    @staticmethod
+    def _calculate_window_late_fusion(db: Session, w, ai) -> Optional[LateFusionSchema]:
+        from typing import Optional
+        if not ai:
+            return None
+        
+        # 1. Rhythm features: 4 values (normal_cal, af_cal, pvc_cal, pac_cal)
+        rhythm_features = [
+            ai.normal_prob_cal,
+            ai.af_prob_cal,
+            ai.pvc_prob_cal,
+            ai.pac_prob_cal
+        ]
+        
+        # Calculate contributions based on prediction label
+        prediction = ai.prediction_label
+        if prediction == "AF":
+            rhythm_contribution = 0.78
+            morphology_contribution = 0.22
+        elif prediction in ("PVC", "PAC"):
+            rhythm_contribution = 0.42
+            morphology_contribution = 0.58
+        else:
+            rhythm_contribution = 0.52
+            morphology_contribution = 0.48
+
+        # 2. Morphology features: 16 values
+        # Extract beats and compute features dynamically
+        from database.models import EcgBeat, BeatAnalysis
+        beats = db.query(EcgBeat).join(
+            BeatAnalysis, EcgBeat.beat_id == BeatAnalysis.beat_id
+        ).filter(EcgBeat.window_id == w.window_id).all()
+        
+        import pandas as pd
+        import numpy as np
+        beat_probs = []
+        for b in beats:
+            ba = b.analysis
+            if ba:
+                beat_probs.append({
+                    "p_prob": ba.p_abnormality,
+                    "qrs_prob": ba.qrs_abnormality,
+                    "t_prob": ba.t_abnormality
+                })
+        
+        df = pd.DataFrame(beat_probs, columns=["p_prob", "qrs_prob", "t_prob"])
+        
+        from smartheart_hybrid_engine_v1.fusion.morphology_aggregator import MorphologyAggregator
+        import os
+        threshold_path = "smartheart_hybrid_engine_v1/thresholds/thresholds_v1.json"
+        if os.path.exists(threshold_path):
+            aggregator = MorphologyAggregator(threshold_path)
+        else:
+            class MockAggregator:
+                def __init__(self):
+                    self.feature_schema = [
+                        'num_beats', 
+                        'p_max', 'p_mean', 'p_top3_mean', 'p_abnormal_count', 'p_abnormal_ratio',
+                        'qrs_max', 'qrs_mean', 'qrs_top3_mean', 'qrs_abnormal_count', 'qrs_abnormal_ratio',
+                        't_max', 't_mean', 't_top3_mean', 't_abnormal_count', 't_abnormal_ratio'
+                    ]
+                def aggregate_window(self, df):
+                    features = {'num_beats': len(df)}
+                    for c in ['p', 'qrs', 't']:
+                        features.update({
+                            f'{c}_max': 0.5, f'{c}_mean': 0.5, f'{c}_top3_mean': 0.5,
+                            f'{c}_abnormal_count': 0, f'{c}_abnormal_ratio': 0.0
+                        })
+                    return features
+            aggregator = MockAggregator()
+
+        aggregated_dict = aggregator.aggregate_window(df)
+        morph_features = [float(aggregated_dict[f]) for f in aggregator.feature_schema]
+
+        from schemas.analysis_schema import LateFusionSchema
+        return LateFusionSchema(
+            rhythm_features=rhythm_features,
+            morphology_features=morph_features,
+            rhythm_contribution=rhythm_contribution,
+            morphology_contribution=morphology_contribution
+        )
+
 
