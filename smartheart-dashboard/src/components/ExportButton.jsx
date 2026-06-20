@@ -8,6 +8,7 @@ const ExportButton = ({
   pipelineStatus, 
   beatMorphology, 
   probabilities,
+  lateFusion,
   avgHeartRate = '78.4',
   durationSeconds = 30,
   signalQuality = 'Excellent',
@@ -25,6 +26,7 @@ const ExportButton = ({
       const { jsPDF } = await import('jspdf');
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
       const margin = 15;
       let y = 10;
 
@@ -459,9 +461,308 @@ const ExportButton = ({
       doc.setTextColor(71, 85, 105); // slate-600
       doc.text('Lead I  •  Max-ECG Monitor (Movesense)  •  25 mm/s  •  10 mm/mV', gridX + 3, gridY + 5.2);
 
-      y += gridH + 6;
+      // Page 1 Footer
+      doc.setFontSize(7);
+      doc.setTextColor(148, 163, 184); // slate-400
+      doc.text('SmartHeart Clinical AI Reasoning Platform  |  Confidential Medical Report  |  Page 1 of 2', pageW / 2, pageH - 8, { align: 'center' });
 
-      // ── 10. CLINICAL INTERPRETATION & PHYSICIAN NOTES ──────────
+      // ── PAGE 2: DETAILED ANALYSIS ─────────────────────────────
+      doc.addPage();
+      
+      // Page 2 Mini Header
+      doc.setFillColor(15, 23, 42); // slate-900
+      doc.rect(0, 0, pageW, 15, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.text('SmartHeart Clinical AI Report - Detailed Analysis', margin, 9.5);
+      doc.setTextColor(148, 163, 184); // slate-400
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.text(`Session ID: ${sessionId}`, pageW - margin, 9.5, { align: 'right' });
+
+      y = 22;
+
+      // ── 10. LATE FUSION & DECISION SPACE ───────────────────────
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Late Fusion & Decision Space', margin, y);
+      y += 4;
+
+      const lf = lateFusion || {
+        rhythm_features: [0.5, 0.0, 0.0, 0.0],
+        morphology_features: Array(16).fill(0.0),
+        rhythm_contribution: 0.50,
+        morphology_contribution: 0.50
+      };
+
+      const lfCardH = 76;
+      drawCard(margin, y, pageW - margin * 2, lfCardH, [255, 255, 255], [226, 232, 240]);
+
+      // Left panel: Modality Contributions
+      let leftX = margin + 4;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(71, 85, 105);
+      doc.text('Modality Contributions', leftX, y + 6);
+
+      // Rhythm weight progress bar
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.text(`Rhythm Modality Weight:`, leftX, y + 12);
+      doc.setFillColor(241, 245, 249);
+      doc.roundedRect(leftX, y + 14, 42, 3, 0.5, 0.5, 'F');
+      doc.setFillColor(13, 148, 136); // teal-600
+      doc.roundedRect(leftX, y + 14, 42 * lf.rhythm_contribution, 3, 0.5, 0.5, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`${(lf.rhythm_contribution * 100).toFixed(0)}%`, leftX + 43, y + 16.5);
+
+      // Morphology weight progress bar
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Morphology Modality Weight:`, leftX, y + 22);
+      doc.setFillColor(241, 245, 249);
+      doc.roundedRect(leftX, y + 24, 42, 3, 0.5, 0.5, 'F');
+      doc.setFillColor(249, 115, 22); // orange-500
+      doc.roundedRect(leftX, y + 24, 42 * lf.morphology_contribution, 3, 0.5, 0.5, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`${(lf.morphology_contribution * 100).toFixed(0)}%`, leftX + 43, y + 26.5);
+
+      // Dominant Badge
+      const isRhythmDominant = lf.rhythm_contribution >= lf.morphology_contribution;
+      const domBg = isRhythmDominant ? [204, 251, 241] : [255, 237, 213]; // teal-100 / orange-100
+      const domText = isRhythmDominant ? [13, 148, 136] : [249, 115, 22];
+      doc.setFillColor(domBg[0], domBg[1], domBg[2]);
+      doc.roundedRect(leftX, y + 32, 42, 5, 1, 1, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.setTextColor(domText[0], domText[1], domText[2]);
+      doc.text(`Dominant Modality: ${isRhythmDominant ? 'Rhythm' : 'Morphology'}`, leftX + 21, y + 35.5, { align: 'center' });
+
+      // Vertical Divider
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.4);
+      doc.line(margin + 52, y + 3, margin + 52, y + 42);
+
+      // Right panel: 20-Dimensional Latent Activation Grid
+      let rightX = margin + 55;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(71, 85, 105);
+      doc.text('Latent Activation Features (20D Vector)', rightX, y + 6);
+
+      // Rhythm Features (4D)
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.5);
+      doc.text('Rhythm Features (4D):', rightX, y + 11);
+      
+      const rhythmCellNames = ['R_Norm', 'R_AF', 'R_PVC', 'R_PAC'];
+      rhythmCellNames.forEach((name, i) => {
+        const val = lf.rhythm_features[i] || 0.0;
+        const formatted = (val >= 0 ? '+' : '') + val.toFixed(2);
+        const cellX = rightX + i * 29;
+        
+        // draw cell background
+        const cellColor = name === 'R_Norm' ? [16, 185, 129] : [239, 68, 68];
+        const opacity = 0.08 + Math.min(0.5, Math.abs(val) * 0.4);
+        doc.setFillColor(
+          Math.round(255 * (1 - opacity) + cellColor[0] * opacity),
+          Math.round(255 * (1 - opacity) + cellColor[1] * opacity),
+          Math.round(255 * (1 - opacity) + cellColor[2] * opacity)
+        );
+        doc.roundedRect(cellX, y + 12.5, 27, 5, 0.5, 0.5, 'F');
+        doc.setDrawColor(cellColor[0], cellColor[1], cellColor[2]);
+        doc.setLineWidth(0.15);
+        doc.roundedRect(cellX, y + 12.5, 27, 5, 0.5, 0.5, 'D');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.5);
+        doc.setTextColor(cellColor[0], cellColor[1], cellColor[2]);
+        doc.text(name, cellX + 1.5, y + 16.0);
+        
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(formatted, cellX + 25.5, y + 16.0, { align: 'right' });
+      });
+
+      // Morphology Features (15D Grouped)
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.5);
+      doc.setTextColor(71, 85, 105);
+      doc.text('Morphology Features (15D Grouped) & Beat Count:', rightX, y + 21);
+
+      // P-Wave (5D)
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(5.5);
+      doc.setTextColor(59, 130, 246); // blue-500
+      doc.text('P-Wave (5D)', rightX, y + 26);
+      const pNames = ['P_max', 'P_mean', 'P_top3', 'P_cnt', 'P_ratio'];
+      pNames.forEach((name, i) => {
+        const val = lf.morphology_features[1 + i] || 0.0;
+        const formatted = (val >= 0 ? '+' : '') + val.toFixed(1);
+        const cellX = rightX + i * 23;
+        
+        doc.setFillColor(250, 250, 250);
+        doc.roundedRect(cellX, y + 27.5, 21, 4.5, 0.5, 0.5, 'F');
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.1);
+        doc.roundedRect(cellX, y + 27.5, 21, 4.5, 0.5, 0.5, 'D');
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(4.8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(name, cellX + 1.2, y + 31.0);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.8);
+        doc.setTextColor(15, 23, 42);
+        doc.text(formatted, cellX + 19.8, y + 31.0, { align: 'right' });
+      });
+
+      // QRS (5D)
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(5.5);
+      doc.setTextColor(16, 185, 129); // green-500
+      doc.text('QRS Complex (5D)', rightX, y + 35.5);
+      const qrsNames = ['Q_max', 'Q_mean', 'Q_top3', 'Q_cnt', 'Q_ratio'];
+      qrsNames.forEach((name, i) => {
+        const val = lf.morphology_features[6 + i] || 0.0;
+        const formatted = (val >= 0 ? '+' : '') + val.toFixed(1);
+        const cellX = rightX + i * 23;
+        
+        doc.setFillColor(250, 250, 250);
+        doc.roundedRect(cellX, y + 37, 21, 4.5, 0.5, 0.5, 'F');
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(cellX, y + 37, 21, 4.5, 0.5, 0.5, 'D');
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(4.8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(name, cellX + 1.2, y + 40.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.8);
+        doc.setTextColor(15, 23, 42);
+        doc.text(formatted, cellX + 19.8, y + 40.5, { align: 'right' });
+      });
+
+      // T-Wave (5D) & Beat Count (1D)
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(5.5);
+      doc.setTextColor(245, 158, 11); // orange-500
+      doc.text('T-Wave (5D) & B_Count', rightX, y + 45);
+      const tNames = ['T_max', 'T_mean', 'T_top3', 'T_cnt', 'T_ratio'];
+      tNames.forEach((name, i) => {
+        const val = lf.morphology_features[11 + i] || 0.0;
+        const formatted = (val >= 0 ? '+' : '') + val.toFixed(1);
+        const cellX = rightX + i * 23;
+        
+        doc.setFillColor(250, 250, 250);
+        doc.roundedRect(cellX, y + 46.5, 21, 4.5, 0.5, 0.5, 'F');
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(cellX, y + 46.5, 21, 4.5, 0.5, 0.5, 'D');
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(4.8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(name, cellX + 1.2, y + 50.0);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.8);
+        doc.setTextColor(15, 23, 42);
+        doc.text(formatted, cellX + 19.8, y + 50.0, { align: 'right' });
+      });
+
+      // Draw Global Beat Stat (B_Count) cell in the empty space
+      const bCountVal = lf.morphology_features[0] || 0.0;
+      doc.setFillColor(243, 244, 246);
+      doc.roundedRect(rightX + 115, y + 46.5, 15, 4.5, 0.5, 0.5, 'F');
+      doc.setDrawColor(209, 213, 219);
+      doc.roundedRect(rightX + 115, y + 46.5, 15, 4.5, 0.5, 0.5, 'D');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(4.5);
+      doc.setTextColor(107, 114, 128);
+      doc.text('B_Count', rightX + 116.2, y + 50.0);
+      doc.setFontSize(5.8);
+      doc.setTextColor(99, 102, 241);
+      doc.text(Math.round(bCountVal).toString(), rightX + 128.8, y + 50.0, { align: 'right' });
+
+      // Horizontal separator inside Late Fusion card
+      doc.setDrawColor(226, 232, 240);
+      doc.line(margin + 4, y + 54, pageW - margin - 4, y + 54);
+
+      // Heatmap Strip Vector
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(71, 85, 105);
+      doc.text('Machine-Eye Heatmap Vector (20-Dimensional Representation)', margin + 4, y + 59);
+
+      // Draw 20 small squares
+      const heatCells = [
+        { name: 'R_Norm', val: lf.rhythm_features[0], type: 'r_norm' },
+        { name: 'R_AF', val: lf.rhythm_features[1], type: 'r_abn' },
+        { name: 'R_PVC', val: lf.rhythm_features[2], type: 'r_abn' },
+        { name: 'R_PAC', val: lf.rhythm_features[3], type: 'r_abn' },
+        { name: 'B_Count', val: lf.morphology_features[0] / 20.0, type: 'cnt' },
+        ...Array.from({ length: 15 }, (_, k) => {
+          const names = [
+            'P_max', 'P_mean', 'P_top3', 'P_cnt', 'P_ratio',
+            'Q_max', 'Q_mean', 'Q_top3', 'Q_cnt', 'Q_ratio',
+            'T_max', 'T_mean', 'T_top3', 'T_cnt', 'T_ratio'
+          ];
+          return {
+            name: names[k],
+            val: lf.morphology_features[1 + k],
+            type: names[k].includes('_cnt') ? 'cnt' : 'm_prob'
+          };
+        })
+      ];
+
+      const cellW = 8.1;
+      const cellH = 5;
+      const cellGap = 0.5;
+      const startCellX = margin + 4;
+      
+      heatCells.forEach((cell, i) => {
+        const cx = startCellX + i * (cellW + cellGap);
+        const opacity = 0.15 + Math.abs(cell.val) * 0.75;
+        
+        let rgb = [249, 115, 22]; // morphology: orange
+        if (cell.type === 'r_norm') rgb = [16, 185, 129]; // normal: green
+        else if (cell.type === 'r_abn') rgb = [239, 68, 68]; // abnormal: red
+        else if (cell.type === 'cnt') rgb = [99, 102, 241]; // count: indigo
+
+        // fill cell background
+        doc.setFillColor(
+          Math.round(255 * (1 - opacity) + rgb[0] * opacity),
+          Math.round(255 * (1 - opacity) + rgb[1] * opacity),
+          Math.round(255 * (1 - opacity) + rgb[2] * opacity)
+        );
+        doc.roundedRect(cx, y + 61.5, cellW, cellH, 0.4, 0.4, 'F');
+        doc.setDrawColor(rgb[0], rgb[1], rgb[2]);
+        doc.roundedRect(cx, y + 61.5, cellW, cellH, 0.4, 0.4, 'D');
+
+        // Draw small label text
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(3.2);
+        doc.setTextColor(71, 85, 105);
+        doc.text(cell.name.split('_')[0], cx + cellW / 2, y + 69.5, { align: 'center' });
+
+        // Draw value inside cell
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(4.5);
+        doc.setTextColor(opacity > 0.6 ? 255 : 15, opacity > 0.6 ? 255 : 23, opacity > 0.6 ? 255 : 42);
+        const cellTextVal = cell.name === 'B_Count' ? Math.round(cell.val * 20).toString() : cell.val.toFixed(1);
+        doc.text(cellTextVal, cx + cellW / 2, y + 65.2, { align: 'center' });
+      });
+
+      y += lfCardH + 7; // y becomes 22 + 76 + 7 = 105
+
+      // ── 11. CLINICAL INTERPRETATION & PHYSICIAN NOTES ──────────
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
       doc.setTextColor(15, 23, 42);
@@ -507,7 +808,7 @@ const ExportButton = ({
 
       y += 48;
 
-      // ── 11. MEDICAL DISCLAIMER (FIXED Warning Icon & Emojis) ────
+      // ── 12. MEDICAL DISCLAIMER (FIXED Warning Icon & Emojis) ────
       drawCard(margin, y, pageW - margin * 2, 18, [255, 251, 235], [253, 230, 138], 0.5); // amber-50 / amber-200
       
       // Draw warning icon (Triangle) manually to avoid Helvetica rendering squares
@@ -530,11 +831,10 @@ const ExportButton = ({
       const discLines = doc.splitTextToSize(disclaimer, pageW - margin * 2 - 10);
       doc.text(discLines, margin + 5, y + 8.5);
 
-      // ── FOOTER ────────────────────────────────────────────────
-      const pageH = doc.internal.pageSize.getHeight();
+      // ── PAGE 2 FOOTER ──────────────────────────────────────────
       doc.setFontSize(7);
       doc.setTextColor(148, 163, 184); // slate-400
-      doc.text('SmartHeart Clinical AI Reasoning Platform  |  Confidential Medical Report', pageW / 2, pageH - 8, { align: 'center' });
+      doc.text('SmartHeart Clinical AI Reasoning Platform  |  Confidential Medical Report  |  Page 2 of 2', pageW / 2, pageH - 8, { align: 'center' });
 
       // Save PDF
       doc.save(`SmartHeart_Report_${sessionId.split('-')[0]}_${new Date().toISOString().slice(0, 10)}.pdf`);
