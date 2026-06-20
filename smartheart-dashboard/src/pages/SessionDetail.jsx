@@ -18,6 +18,7 @@ const SessionDetail = () => {
   const [loading, setLoading] = useState(true);
   const [showBeats, setShowBeats] = useState(false);
   const [selectedWindow, setSelectedWindow] = useState(null);
+  const [activeFusionWindowId, setActiveFusionWindowId] = useState(null);
   const [focusSampleIndex, setFocusSampleIndex] = useState(null);
 
   useEffect(() => {
@@ -54,8 +55,8 @@ const SessionDetail = () => {
 
   const certaintyValue = ((summary?.confidence_score || 0) * 100).toFixed(1);
 
-  const activeLateFusion = selectedWindow 
-    ? (window_details.find(w => w.window_id === selectedWindow)?.late_fusion || data.late_fusion)
+  const activeLateFusion = activeFusionWindowId 
+    ? (window_details.find(w => w.window_id === activeFusionWindowId)?.late_fusion || data.late_fusion)
     : data.late_fusion;
 
 
@@ -252,20 +253,15 @@ const SessionDetail = () => {
                 {window_details.map((win, idx) => {
                   const riskClass = win.prediction_label === 'AF' ? 'risk-high' :
                                     win.prediction_label === 'Normal' ? 'risk-low' : 'risk-moderate';
-                  const isCurrentSelected = selectedWindow === win.window_id;
                   return (
                     <div
                       key={win.window_id || idx}
-                      className={`timeline-block ${riskClass} clickable-block ${isCurrentSelected ? 'selected-timeline-block' : ''}`}
+                      className={`timeline-block ${riskClass} clickable-block`}
                       onClick={() => {
                         setSelectedWindow(win.window_id);
-                        // Jump to this window's middle in ECGViewer
-                        const ds_scale = 3000 / (data.original_sample_count || 37504);
-                        const windowMidRaw = idx * 1250 + 625;
-                        const windowMidDs = Math.floor(windowMidRaw * ds_scale);
-                        setFocusSampleIndex(windowMidDs);
+                        setShowBeats(true);
                       }}
-                      title="คลิกเพื่อตรวจสอบฟีเจอร์ Late Fusion และคลื่นตรงจุดนี้"
+                      title="คลิกเพื่อเจาะลึกวิเคราะห์ Rhythm และค่า HRV ของช่วงเวลานี้"
                     >
                       <div className="block-header">
                         <span>Win {idx + 1}</span>
@@ -291,20 +287,74 @@ const SessionDetail = () => {
             <h3>Late Fusion & Decision Space</h3>
           </div>
 
+          {/* Dedicated Selector Bar */}
+          <div className="glass-card mb-4" style={{ padding: '1rem', overflowX: 'auto', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+              เลือกหน้าต่างควบคุมวิเคราะห์ (Late Fusion & ECG):
+            </span>
+            <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+              <button
+                style={{
+                  background: activeFusionWindowId === null ? 'var(--accent-blue)' : 'transparent',
+                  color: activeFusionWindowId === null ? '#fff' : 'var(--accent-blue)',
+                  border: '1.5px solid var(--accent-blue)',
+                  cursor: 'pointer',
+                  padding: '0.35rem 0.85rem',
+                  borderRadius: '6px',
+                  fontWeight: 600,
+                  fontSize: '0.8rem',
+                  transition: 'all 0.15s ease'
+                }}
+                onClick={() => setActiveFusionWindowId(null)}
+              >
+                ค่าเฉลี่ยเซสชัน (Average)
+              </button>
+              {window_details.map((win, idx) => {
+                const isSelected = activeFusionWindowId === win.window_id;
+                return (
+                  <button
+                    key={`pill-${win.window_id}`}
+                    style={{
+                      background: isSelected ? 'var(--accent-blue)' : 'transparent',
+                      color: isSelected ? '#fff' : 'var(--text-primary)',
+                      border: isSelected ? '1.5px solid var(--accent-blue)' : '1px solid #cbd5e1',
+                      cursor: 'pointer',
+                      padding: '0.35rem 0.85rem',
+                      borderRadius: '6px',
+                      fontWeight: isSelected ? 700 : 500,
+                      fontSize: '0.8rem',
+                      transition: 'all 0.15s ease'
+                    }}
+                    onClick={() => {
+                      setActiveFusionWindowId(win.window_id);
+                      // Jump to this window's middle in ECGViewer
+                      const ds_scale = 3000 / (data.original_sample_count || 37504);
+                      const windowMidRaw = idx * 1250 + 625;
+                      const windowMidDs = Math.floor(windowMidRaw * ds_scale);
+                      setFocusSampleIndex(windowMidDs);
+                    }}
+                  >
+                    Win {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Selected Window Info Banner */}
-          {selectedWindow ? (
+          {activeFusionWindowId ? (
             <div className="selected-window-banner">
               <span>
-                กำลังแสดงผลจำลองคุณลักษณะของ: 🧠 <strong>หน้าต่างที่ {window_details.findIndex(w => w.window_id === selectedWindow) + 1} (Win {window_details.findIndex(w => w.window_id === selectedWindow) + 1})</strong>
+                กำลังแสดงผลจำลองคุณลักษณะของ: 🧠 <strong>หน้าต่างที่ {window_details.findIndex(w => w.window_id === activeFusionWindowId) + 1} (Win {window_details.findIndex(w => w.window_id === activeFusionWindowId) + 1})</strong>
               </span>
-              <button className="clear-selection-btn" onClick={() => setSelectedWindow(null)}>
+              <button className="clear-selection-btn" onClick={() => setActiveFusionWindowId(null)}>
                 ดูค่าเฉลี่ยเซสชัน
               </button>
             </div>
           ) : (
             <div className="selected-window-banner" style={{ background: 'rgba(16, 185, 129, 0.05)', borderColor: 'rgba(16, 185, 129, 0.15)' }}>
               <span>📊 กำลังแสดงผล: <strong>ค่าเฉลี่ยของทั้งเซสชัน (Session Average)</strong></span>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>คลิกที่หน้าต่าง Win ด้านบนเพื่อเจาะลึก</span>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>เลือกปุ่ม Win ด้านบนเพื่อเลื่อนคลื่น ECG และดูคุณลักษณะรายหน้าต่าง</span>
             </div>
           )}
 
