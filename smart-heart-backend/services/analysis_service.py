@@ -8,7 +8,8 @@ from schemas.analysis_schema import (
     SummarySchema, 
     ProbabilitySchema, 
     ProbabilityRawSchema, 
-    ProbabilityCalibratedSchema
+    ProbabilityCalibratedSchema,
+    LateFusionSchema
 )
 from schemas.window_schema import WindowAnalysisSchema
 
@@ -290,7 +291,6 @@ class AnalysisService:
         aggregated_dict = aggregator.aggregate_window(df)
         morph_features = [float(aggregated_dict[f]) for f in aggregator.feature_schema]
 
-        from schemas.analysis_schema import LateFusionSchema
         return LateFusionSchema(
             rhythm_features=rhythm_features,
             morphology_features=morph_features,
