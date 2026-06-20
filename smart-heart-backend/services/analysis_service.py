@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from database.models import EcgSession, SessionResult, EcgWindow, AiAnalysis
@@ -218,7 +219,6 @@ class AnalysisService:
 
     @staticmethod
     def _calculate_window_late_fusion(db: Session, w, ai) -> Optional[LateFusionSchema]:
-        from typing import Optional
         if not ai:
             return None
         
