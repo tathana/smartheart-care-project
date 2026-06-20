@@ -9,6 +9,7 @@ const ExportButton = ({
   beatMorphology, 
   probabilities,
   lateFusion,
+  windowDetails,
   avgHeartRate = '78.4',
   durationSeconds = 30,
   signalQuality = 'Excellent',
@@ -883,13 +884,14 @@ const ExportButton = ({
         
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(5);
-        doc.text(`${(win.confidence_score * 100).toFixed(0)}%`, bx + blockW - 2, by + 3.2, { align: 'right' });
+        const confText = win.confidence_score != null ? `${(win.confidence_score * 100).toFixed(0)}%` : '0%';
+        doc.text(confText, bx + blockW - 2, by + 3.2, { align: 'right' });
 
         // Body: Prediction
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(6.5);
         doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
-        doc.text(win.prediction_label, bx + 2, by + 6.2);
+        doc.text(win.prediction_label || 'Unknown', bx + 2, by + 6.2);
 
         // Beats count/abn
         doc.setFont('helvetica', 'normal');
@@ -899,6 +901,47 @@ const ExportButton = ({
       });
 
       y += rowCount * (blockH + blockGapY);
+
+      // ── 14. CLINICAL AI INTERPRETATION GUIDE ───────────────────
+      y += 2.5; // Gap from timeline grid
+      const guideH = 26;
+      drawCard(margin, y, pageW - margin * 2, guideH, [250, 252, 254], [219, 234, 254], 0.4); // light sky blue theme
+      
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(2, 132, 199); // sky-600
+      doc.text('CLINICAL AI INTERPRETATION GUIDE', margin + 6, y + 5);
+
+      // Left Column: Rhythm Modality Weight
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.5);
+      doc.setTextColor(15, 23, 42); // slate-900
+      doc.text('Rhythm Modality Weight', margin + 6, y + 10.5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6);
+      doc.setTextColor(71, 85, 105); // slate-600
+      const rhythmDesc = 'Evaluates global RR-interval variability, heart rate trends, and temporal complexity features (SDNN, RMSSD, CV-RR, Entropy) to detect sustained patterns of arrhythmia like Atrial Fibrillation (AF).';
+      const rhythmDescLines = doc.splitTextToSize(rhythmDesc, 82);
+      doc.text(rhythmDescLines, margin + 6, y + 14);
+
+      // Vertical line inside guide card
+      doc.setDrawColor(219, 234, 254); // sky-100
+      doc.setLineWidth(0.35);
+      doc.line(105, y + 8, 105, y + guideH - 3);
+
+      // Right Column: Morphology Modality Weight
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Morphology Modality Weight', 111, y + 10.5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6);
+      doc.setTextColor(71, 85, 105);
+      const morphDesc = 'Analyzes localized structural features of individual P-waves (atrial), QRS complexes (ventricular), and T-waves (repolarization) beat-by-beat to identify ectopic beats, PVCs, or PACs.';
+      const morphDescLines = doc.splitTextToSize(morphDesc, 82);
+      doc.text(morphDescLines, 111, y + 14);
 
       // ── PAGE 2 FOOTER ──────────────────────────────────────────
       doc.setFontSize(7);
