@@ -8,9 +8,8 @@ import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize2, Heart } from 'lu
 import './ECGViewer.css';
 
 const DEFAULT_WINDOW = 600;
-const MIN_WINDOW     = 200;
+const MIN_WINDOW     = 30;
 const MAX_WINDOW     = 1500;
-const STEP           = 150;
 
 function statusBadgeClass(status) {
   if (!status) return 'badge-unknown';
@@ -167,12 +166,22 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
 
 
   /* Navigation */
-  const scrollLeft  = useCallback(() => setViewStart(s => Math.max(0, s - STEP)), []);
+  const dynamicStep = useMemo(() => Math.max(10, Math.floor(windowSize / 4)), [windowSize]);
+
+  const scrollLeft  = useCallback(() => setViewStart(s => Math.max(0, s - dynamicStep)), [dynamicStep]);
   const scrollRight = useCallback(() =>
-    setViewStart(s => Math.min(totalPoints - windowSize, s + STEP)), [totalPoints, windowSize]);
-  const zoomIn    = useCallback(() => setWindowSize(w => Math.max(MIN_WINDOW, w - 150)), []);
-  const zoomOut   = useCallback(() =>
-    setWindowSize(w => Math.min(MAX_WINDOW, Math.min(w + 150, totalPoints))), [totalPoints]);
+    setViewStart(s => Math.min(totalPoints - windowSize, s + dynamicStep)), [totalPoints, windowSize, dynamicStep]);
+
+  const zoomIn    = useCallback(() => setWindowSize(w => {
+    const nextW = w > 300 ? w - 150 : Math.max(MIN_WINDOW, w - 30);
+    return nextW;
+  }), []);
+
+  const zoomOut   = useCallback(() => setWindowSize(w => {
+    const nextW = w < 300 ? w + 30 : Math.min(MAX_WINDOW, Math.min(w + 150, totalPoints));
+    return nextW;
+  }), [totalPoints]);
+
   const resetView = useCallback(() => { setViewStart(0); setWindowSize(DEFAULT_WINDOW); }, []);
 
   const jumpTo = useCallback((frac) => {
@@ -258,7 +267,9 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
             <button className="ecg-ctrl-btn" onClick={resetView} title="Reset">
               <Maximize2 size={16} />
             </button>
-            <span className="ecg-window-label">{windowSize} pts / view</span>
+            <span className="ecg-window-label">
+              ~{(((endSample - startSample) / (signalData?.source_fs ?? 125))).toFixed(1)}s / view
+            </span>
           </div>
         )}
       </div>
@@ -294,8 +305,9 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
             {/* Info bar */}
             <div className="ecg-window-info">
               <span className="ecg-window-range">
-                Samples {viewStart.toLocaleString()}–{viewEnd.toLocaleString()}
-                &nbsp;of {totalPoints.toLocaleString()}
+                Samples {startSample.toLocaleString()}–{endSample.toLocaleString()}
+                &nbsp;of {originalCount.toLocaleString()}
+                &nbsp;({(startSample / (signalData?.source_fs ?? 125)).toFixed(1)}s – {(endSample / (signalData?.source_fs ?? 125)).toFixed(1)}s of {((originalCount) / (signalData?.source_fs ?? 125)).toFixed(1)}s)
               </span>
               <span className="ecg-progress-label">{progressPct}% through recording</span>
             </div>
@@ -389,7 +401,7 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
             </div>
 
             <div className="ecg-hint-bar">
-              💡 Earlier / Later เลื่อนสัญญาณ &nbsp;·&nbsp; ＋/－ Zoom เข้า-ออก &nbsp;·&nbsp; คลิก minimap เพื่อ jump
+              💡 Earlier / Later เลื่อนสัญญาณ (ความเร็วปรับตามระดับการซูม) &nbsp;·&nbsp; ＋/－ Zoom เข้า-ออก &nbsp;·&nbsp; คลิก minimap เพื่อ jump
             </div>
           </>
         )}
