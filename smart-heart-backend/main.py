@@ -393,13 +393,25 @@ def list_sessions(user_id: Optional[str] = None, db: Session = Depends(get_db), 
 
 
 @app.get("/v1/sessions/{session_id}/signal", tags=["Sessions"])
-def get_session_signal(session_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    """Returns downsampled ECG signal with R-peak markers for waveform visualization."""
+def get_session_signal(
+    session_id: str,
+    start_sample: Optional[int] = None,
+    end_sample: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Returns downsampled or high-resolution sliced ECG signal with R-peak markers."""
     if not PermissionService.can_view_session(db, current_user, session_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied to this session data")
         
     from services.signal_service import SignalService
-    return SignalService.get_signal_for_session(db=db, session_id=session_id)
+    return SignalService.get_signal_for_session(
+        db=db,
+        session_id=session_id,
+        start_sample=start_sample,
+        end_sample=end_sample
+    )
+
 
 
 @app.get("/v1/sessions/{session_id}/beats", tags=["Sessions"])

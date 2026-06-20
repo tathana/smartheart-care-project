@@ -70,6 +70,9 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
   const [viewStart, setViewStart]   = useState(0);
   const [windowSize, setWindowSize] = useState(DEFAULT_WINDOW);
 
+  const [windowSignalData, setWindowSignalData] = useState(null);
+  const [windowLoading, setWindowLoading]       = useState(false);
+
   useEffect(() => {
     if (!sessionId) { setLoading(false); setError(true); return; }
     setLoading(true); setError(false);
@@ -85,6 +88,33 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
   const totalPoints = signalData?.signal?.length ?? 0;
   const viewEnd     = Math.min(viewStart + windowSize, totalPoints);
 
+  const originalCount = signalData?.original_sample_count ?? 37504;
+  const ds_scale = totalPoints / originalCount;
+  const startSample = Math.floor(viewStart / (ds_scale || 1));
+  const endSample = Math.min(originalCount, Math.ceil(viewEnd / (ds_scale || 1)));
+
+  // Fetch high-resolution raw slice on-demand when viewStart/windowSize changes
+  useEffect(() => {
+    if (!sessionId || !signalData) return;
+
+    setWindowLoading(true);
+    getSessionSignal(sessionId, startSample, endSample)
+      .then(data => {
+        if (data?.signal?.length > 0) {
+          setWindowSignalData(data);
+        } else {
+          setWindowSignalData(null);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load high-resolution ECG slice, falling back to downsampled view", err);
+        setWindowSignalData(null);
+      })
+      .finally(() => {
+        setWindowLoading(false);
+      });
+  }, [sessionId, signalData, startSample, endSample]);
+
   // Focus sample effect (Jump to Beat)
   useEffect(() => {
     if (focusSampleIndex !== null && focusSampleIndex !== undefined && totalPoints > 0) {
@@ -93,22 +123,48 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
     }
   }, [focusSampleIndex, totalPoints, windowSize]);
 
-  const chartData = signalData
-    ? signalData.signal.slice(viewStart, viewEnd).map((value, i) => ({
-        index: viewStart + i,
+  const isSlicedView = windowSignalData !== null && windowSignalData.signal !== undefined;
+
+  const chartData = useMemo(() => {
+    if (isSlicedView) {
+      return windowSignalData.signal.map((value, i) => ({
+        index: startSample + i,
         value,
-      }))
-    : [];
+      }));
+    }
+    return signalData
+      ? signalData.signal.slice(viewStart, viewEnd).map((value, i) => ({
+          index: viewStart + i,
+          value,
+        }))
+      : [];
+  }, [isSlicedView, windowSignalData, signalData, viewStart, viewEnd, startSample]);
 
-  const visibleRPeaks = signalData?.r_peaks?.filter(
-    (peak) => peak >= viewStart && peak <= viewEnd
-  ) ?? [];
+  const visibleRPeaksSet = useMemo(() => {
+    if (isSlicedView) {
+      return new Set(windowSignalData.r_peaks.map(p => startSample + p));
+    }
+    const visibleRPeaks = signalData?.r_peaks?.filter(
+      (peak) => peak >= viewStart && peak <= viewEnd
+    ) ?? [];
+    return new Set(visibleRPeaks);
+  }, [isSlicedView, windowSignalData, signalData, viewStart, viewEnd, startSample]);
 
-  const visibleRPeaksSet = useMemo(() => new Set(visibleRPeaks), [visibleRPeaks]);
+  const visibleWindowBoundaries = useMemo(() => {
+    if (isSlicedView) {
+      return windowSignalData.window_boundaries.map(boundary => ({
+        ...boundary,
+        chart_x: startSample + boundary.start_idx
+      }));
+    }
+    return (signalData?.window_boundaries?.filter(
+      (win) => win.start_idx >= viewStart && win.start_idx <= viewEnd
+    ) ?? []).map(boundary => ({
+      ...boundary,
+      chart_x: boundary.start_idx
+    }));
+  }, [isSlicedView, windowSignalData, signalData, viewStart, viewEnd, startSample]);
 
-  const visibleWindowBoundaries = signalData?.window_boundaries?.filter(
-    (win) => win.start_idx >= viewStart && win.start_idx <= viewEnd
-  ) ?? [];
 
   /* Navigation */
   const scrollLeft  = useCallback(() => setViewStart(s => Math.max(0, s - STEP)), []);
@@ -245,9 +301,9 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
             </div>
 
             {/* Waveform */}
-            <div className="ecg-viewer__chart">
+            <div className={`ecg-viewer__chart ${windowLoading ? 'chart-loading-opacity' : ''}`}>
               <ResponsiveContainer width="100%" height={230}>
-                <AreaChart data={chartData} margin={{ top: 15, right: 12, left: -30, bottom: 5 }}>
+                <AreaChart key={`${viewStart}-${windowSize}`} data={chartData} margin={{ top: 15, right: 12, left: -30, bottom: 5 }}>
                   <defs>
                     <linearGradient id="ecgGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%"  stopColor="#2563EB" stopOpacity={0.13} />
@@ -263,7 +319,7 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
                   {visibleWindowBoundaries.map((boundary) => (
                     <ReferenceLine
                       key={boundary.window_id}
-                      x={boundary.start_idx}
+                      x={boundary.chart_x}
                       stroke="#2563EB"
                       strokeWidth={1.5}
                       strokeDasharray="4 4"

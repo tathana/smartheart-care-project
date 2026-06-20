@@ -270,6 +270,122 @@ const SessionDetail = () => {
           </div>
         </>
 
+      {/* ── Late Fusion Analysis (always shown) ── */}
+      {data.late_fusion && (
+        <>
+          <div className="section-title mt-top">
+            <Zap size={24} className="icon-cyan" />
+            <h3>Late Fusion & Decision Space</h3>
+          </div>
+          <div className="late-fusion-grid">
+            {/* Left Column: Contributions */}
+            <div className="fusion-circle-card glass-card">
+              <h4 className="card-title">Modality Contributions</h4>
+              <div className="contribution-container">
+                <div className="svg-ring-container">
+                  <svg className="contribution-svg" viewBox="0 0 120 120">
+                    <circle className="bg-ring" cx="60" cy="60" r="50" />
+                    <circle
+                      className="rhythm-ring"
+                      cx="60"
+                      cy="60"
+                      r="50"
+                      strokeDasharray={`${2 * Math.PI * 50}`}
+                      strokeDashoffset={`${2 * Math.PI * 50 * (1 - data.late_fusion.rhythm_contribution)}`}
+                    />
+                    <circle
+                      className="morphology-ring"
+                      cx="60"
+                      cy="60"
+                      r="50"
+                      strokeDasharray={`${2 * Math.PI * 50}`}
+                      strokeDashoffset={`${2 * Math.PI * 50 * (1 - data.late_fusion.morphology_contribution)}`}
+                      style={{
+                        transform: `rotate(${data.late_fusion.rhythm_contribution * 360}deg)`,
+                        transformOrigin: '50% 50%'
+                      }}
+                    />
+                  </svg>
+                  <div className="ring-label">
+                    <span className="ring-percentage">
+                      {Math.round(data.late_fusion.rhythm_contribution * 100)}%
+                    </span>
+                    <span className="ring-subtext">Rhythm</span>
+                  </div>
+                </div>
+                <div className="contribution-legend">
+                  <div className="legend-item">
+                    <span className="legend-dot rhythm-dot"></span>
+                    <span className="legend-label">Rhythm: {Math.round(data.late_fusion.rhythm_contribution * 100)}%</span>
+                  </div>
+                  <div className="legend-item">
+                    <span className="legend-dot morphology-dot"></span>
+                    <span className="legend-label">Morphology: {Math.round(data.late_fusion.morphology_contribution * 100)}%</span>
+                  </div>
+                  <div className="dominant-badge mt-4">
+                    Dominant: {data.late_fusion.rhythm_contribution >= data.late_fusion.morphology_contribution ? 'Rhythm' : 'Morphology'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: 20-D Latent Activation Grid */}
+            <div className="vector-grid-card glass-card">
+              <h4 className="card-title">20-Dimensional Latent Activation Grid</h4>
+              <p className="section-subtitle-small">Hover over features to view their activation details.</p>
+              
+              <div className="vector-section">
+                <span className="vector-row-label">Rhythm Features (Dim 1 - 10)</span>
+                <div className="vector-row">
+                  {data.late_fusion.rhythm_features.map((val, idx) => {
+                    const formattedVal = (val >= 0 ? '+' : '') + val.toFixed(2);
+                    const opacityVal = 0.1 + Math.abs(val) * 0.7;
+                    return (
+                      <div
+                        key={`rhythm-feat-${idx}`}
+                        className="vector-cell rhythm-cell"
+                        style={{
+                          backgroundColor: `rgba(6, 182, 212, ${opacityVal})`,
+                          borderColor: `rgba(6, 182, 212, ${opacityVal + 0.2})`
+                        }}
+                        title={`Rhythm Dimension #${idx + 1}: ${formattedVal} (Contribution: ${val > 0.5 ? 'Strong positive' : val < -0.5 ? 'Strong negative' : 'Neutral'})`}
+                      >
+                        <span className="cell-index">#{idx + 1}</span>
+                        <span className="cell-value">{formattedVal}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="vector-section mt-4">
+                <span className="vector-row-label">Morphology Features (Dim 11 - 20)</span>
+                <div className="vector-row">
+                  {data.late_fusion.morphology_features.map((val, idx) => {
+                    const formattedVal = (val >= 0 ? '+' : '') + val.toFixed(2);
+                    const opacityVal = 0.1 + Math.abs(val) * 0.7;
+                    return (
+                      <div
+                        key={`morph-feat-${idx}`}
+                        className="vector-cell morphology-cell"
+                        style={{
+                          backgroundColor: `rgba(249, 115, 22, ${opacityVal})`,
+                          borderColor: `rgba(249, 115, 22, ${opacityVal + 0.2})`
+                        }}
+                        title={`Morphology Dimension #${idx + 11}: ${formattedVal} (Contribution: ${val > 0.5 ? 'Strong positive' : val < -0.5 ? 'Strong negative' : 'Neutral'})`}
+                      >
+                        <span className="cell-index">#{idx + 11}</span>
+                        <span className="cell-value">{formattedVal}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
       {/* ── Beat Drill-Down Panel ── */}
       {showBeats && (
         <BeatDrillDown

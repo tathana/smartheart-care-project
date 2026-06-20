@@ -48,10 +48,15 @@ export const getSessionAnalysis = async (sessionId) => {
   return response.data;
 };
 
-export const getSessionSignal = async (sessionId) => {
-  const response = await apiClient.get(`/sessions/${sessionId}/signal`);
+export const getSessionSignal = async (sessionId, startSample = null, endSample = null) => {
+  let url = `/sessions/${sessionId}/signal`;
+  if (startSample !== null && endSample !== null) {
+    url += `?start_sample=${startSample}&end_sample=${endSample}`;
+  }
+  const response = await apiClient.get(url);
   return response.data;
 };
+
 
 export const getSessionBeats = async (sessionId) => {
   const response = await apiClient.get(`/sessions/${sessionId}/beats`);

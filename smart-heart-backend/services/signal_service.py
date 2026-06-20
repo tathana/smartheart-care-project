@@ -9,7 +9,12 @@ class SignalService:
     """Loads, downsamples, and serves raw ECG signal data for visualization."""
 
     @staticmethod
-    def get_signal_for_session(db: Session, session_id: str) -> dict:
+    def get_signal_for_session(
+        db: Session,
+        session_id: str,
+        start_sample: int = None,
+        end_sample: int = None
+    ) -> dict:
         from database.models import EcgRawReference, EcgSession, EcgBeat, EcgWindow
         from services.storage_service import StorageService
 
@@ -35,34 +40,7 @@ class SignalService:
             )
 
         source_fs = raw_ref.source_sampling_rate or 125
-        target_points = 3000  # Downsample to max 3000 points for frontend
-
-        # Downsample using linspace to span the entire duration and match scale factor
         total_samples = len(signal)
-        if total_samples > target_points:
-            indices = np.linspace(0, total_samples - 1, target_points, dtype=int)
-            signal_ds = signal[indices]
-        else:
-            signal_ds = signal
-
-        # Normalize to -1..1 range for stable visualization
-        sig_min, sig_max = float(np.min(signal_ds)), float(np.max(signal_ds))
-        sig_range = sig_max - sig_min
-        if sig_range > 0:
-            signal_norm = ((signal_ds - sig_min) / sig_range * 2 - 1).tolist()
-        else:
-            signal_norm = signal_ds.tolist()
-
-        # ── R-peak coordinate mapping ────────────────────────────────────────
-        # Each beat's r_peak_index is LOCAL within its 10-second window at
-        # PIPELINE_FS (100 Hz).
-        #
-        # Correct global position in the raw signal:
-        #   1. Compute window start offset from session start (seconds)
-        #   2. Convert to samples at source_fs → raw_window_start_sample
-        #   3. Beat's raw sample = raw_window_start + r_peak_index * (source_fs / PIPELINE_FS)
-        #   4. Scale to downsampled display index = raw_sample * (ds_len / total_samples)
-        # ────────────────────────────────────────────────────────────────────
         PIPELINE_FS = 100  # Hz used by inference pipeline
 
         # Get session start time for offset calculation
@@ -77,49 +55,122 @@ class SignalService:
         )
         window_ids = [w.window_id for w in windows]
 
-        r_peaks_raw = []
-        if window_ids:
-            beats = db.query(EcgBeat).filter(EcgBeat.window_id.in_(window_ids)).all()
-            beat_map = {}
-            for b in beats:
-                beat_map.setdefault(b.window_id, []).append(b)
+        # Check if slice parameters are valid and provided
+        is_sliced = False
+        if start_sample is not None and end_sample is not None:
+            if 0 <= start_sample < end_sample <= total_samples:
+                is_sliced = True
 
-            ds_scale = len(signal_norm) / total_samples if total_samples > 0 else 1
+        if is_sliced:
+            # 1. Slice raw signal (No downsampling)
+            signal_ds = signal[start_sample:end_sample]
+            
+            # Normalize slice to -1..1 range
+            sig_min, sig_max = float(np.min(signal_ds)), float(np.max(signal_ds))
+            sig_range = sig_max - sig_min
+            if sig_range > 0:
+                signal_norm = ((signal_ds - sig_min) / sig_range * 2 - 1).tolist()
+            else:
+                signal_norm = signal_ds.tolist()
 
-            for w in windows:
-                # Offset in seconds from session start
-                if session_start and w.window_start:
-                    offset_sec = (w.window_start - session_start).total_seconds()
-                else:
-                    # Fallback: use window index order
-                    offset_sec = windows.index(w) * 10.0
+            # 2. Extract and map R-peaks for this slice (Local coordinates)
+            r_peaks_raw = []
+            if window_ids:
+                beats = db.query(EcgBeat).filter(EcgBeat.window_id.in_(window_ids)).all()
+                beat_map = {}
+                for b in beats:
+                    beat_map.setdefault(b.window_id, []).append(b)
 
-                # Start sample in raw signal
-                raw_window_start = offset_sec * source_fs
+                for w in windows:
+                    if session_start and w.window_start:
+                        offset_sec = (w.window_start - session_start).total_seconds()
+                    else:
+                        offset_sec = windows.index(w) * 10.0
 
-                for beat in beat_map.get(w.window_id, []):
-                    # r_peak_index is in 100Hz units → convert to raw Hz
-                    raw_beat_pos = raw_window_start + beat.r_peak_index * (source_fs / PIPELINE_FS)
+                    raw_window_start = offset_sec * source_fs
 
-                    # Scale to downsampled coordinates
-                    ds_idx = int(raw_beat_pos * ds_scale)
+                    for beat in beat_map.get(w.window_id, []):
+                        raw_beat_pos = raw_window_start + beat.r_peak_index * (source_fs / PIPELINE_FS)
+                        
+                        # Calculate index relative to the start of this slice
+                        ds_idx = int(raw_beat_pos - start_sample)
 
-                    if 0 <= ds_idx < len(signal_norm):
-                        r_peaks_raw.append(ds_idx)
+                        if 0 <= ds_idx < len(signal_norm):
+                            r_peaks_raw.append(ds_idx)
 
-        # Get window boundaries in downsampled coords
-        scale_factor = len(signal_norm) / total_samples if total_samples > 0 else 1
-        window_boundaries = []
-        samples_per_window = int(source_fs * 10)  # 10s windows
-        for i, w in enumerate(windows):
-            start_ds = int(i * samples_per_window * scale_factor)
-            end_ds = int((i + 1) * samples_per_window * scale_factor)
-            window_boundaries.append({
-                "window_id": w.window_id,
-                "start_idx": start_ds,
-                "end_idx": min(end_ds, len(signal_norm) - 1),
-                "window_num": i + 1
-            })
+            # 3. Map window boundaries for this slice (Local coordinates)
+            window_boundaries = []
+            samples_per_window = int(source_fs * 10)  # 10s windows
+            for i, w in enumerate(windows):
+                start_raw = int(i * samples_per_window)
+                end_raw = int((i + 1) * samples_per_window)
+                
+                # Shift by slice start
+                start_ds = start_raw - start_sample
+                end_ds = end_raw - start_sample
+
+                # Only include boundary if it intersects the slice
+                if 0 <= start_ds <= len(signal_norm):
+                    window_boundaries.append({
+                        "window_id": w.window_id,
+                        "start_idx": start_ds,
+                        "end_idx": min(end_ds, len(signal_norm) - 1),
+                        "window_num": i + 1
+                    })
+        else:
+            # Legacy Downsampling logic (returns exactly 3000 points spanning entire session)
+            target_points = 3000
+            if total_samples > target_points:
+                indices = np.linspace(0, total_samples - 1, target_points, dtype=int)
+                signal_ds = signal[indices]
+            else:
+                signal_ds = signal
+
+            # Normalize to -1..1 range
+            sig_min, sig_max = float(np.min(signal_ds)), float(np.max(signal_ds))
+            sig_range = sig_max - sig_min
+            if sig_range > 0:
+                signal_norm = ((signal_ds - sig_min) / sig_range * 2 - 1).tolist()
+            else:
+                signal_norm = signal_ds.tolist()
+
+            r_peaks_raw = []
+            if window_ids:
+                beats = db.query(EcgBeat).filter(EcgBeat.window_id.in_(window_ids)).all()
+                beat_map = {}
+                for b in beats:
+                    beat_map.setdefault(b.window_id, []).append(b)
+
+                ds_scale = len(signal_norm) / total_samples if total_samples > 0 else 1
+
+                for w in windows:
+                    if session_start and w.window_start:
+                        offset_sec = (w.window_start - session_start).total_seconds()
+                    else:
+                        offset_sec = windows.index(w) * 10.0
+
+                    raw_window_start = offset_sec * source_fs
+
+                    for beat in beat_map.get(w.window_id, []):
+                        raw_beat_pos = raw_window_start + beat.r_peak_index * (source_fs / PIPELINE_FS)
+                        ds_idx = int(raw_beat_pos * ds_scale)
+
+                        if 0 <= ds_idx < len(signal_norm):
+                            r_peaks_raw.append(ds_idx)
+
+            # Get window boundaries in downsampled coords
+            scale_factor = len(signal_norm) / total_samples if total_samples > 0 else 1
+            window_boundaries = []
+            samples_per_window = int(source_fs * 10)  # 10s windows
+            for i, w in enumerate(windows):
+                start_ds = int(i * samples_per_window * scale_factor)
+                end_ds = int((i + 1) * samples_per_window * scale_factor)
+                window_boundaries.append({
+                    "window_id": w.window_id,
+                    "start_idx": start_ds,
+                    "end_idx": min(end_ds, len(signal_norm) - 1),
+                    "window_num": i + 1
+                })
 
         return {
             "session_id": session_id,
@@ -128,5 +179,7 @@ class SignalService:
             "original_sample_count": total_samples,
             "source_fs": source_fs,
             "r_peaks": sorted(set(r_peaks_raw)),
-            "window_boundaries": window_boundaries
+            "window_boundaries": window_boundaries,
+            "is_sliced": is_sliced
         }
+
