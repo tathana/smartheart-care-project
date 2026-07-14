@@ -379,9 +379,13 @@ const SessionDetail = () => {
               </div>
               <div className="morph-value">{(beat_morphology.p_abnormality_avg * 100).toFixed(1)}%</div>
               <div className="morph-label">Abnormality Probability</div>
-              <div className="progress-bar morph-bar mt-4">
+              <div className="progress-bar morph-bar mt-4" style={{ position: 'relative' }}>
                 <div className="progress-fill fill-p" style={{ width: `${beat_morphology.p_abnormality_avg * 100}%` }}></div>
+                <div className="morph-threshold-line" style={{ left: '90%' }}>
+                  <span className="threshold-label">90%</span>
+                </div>
               </div>
+              <div className="morph-threshold-note">Threshold: &gt;90% = Abnormal</div>
             </div>
 
             {/* QRS Complex */}
@@ -395,9 +399,13 @@ const SessionDetail = () => {
               </div>
               <div className="morph-value">{(beat_morphology.qrs_abnormality_avg * 100).toFixed(1)}%</div>
               <div className="morph-label">Abnormality Probability</div>
-              <div className="progress-bar morph-bar mt-4">
+              <div className="progress-bar morph-bar mt-4" style={{ position: 'relative' }}>
                 <div className="progress-fill fill-qrs" style={{ width: `${beat_morphology.qrs_abnormality_avg * 100}%` }}></div>
+                <div className="morph-threshold-line" style={{ left: '77.5%' }}>
+                  <span className="threshold-label">77.5%</span>
+                </div>
               </div>
+              <div className="morph-threshold-note">Threshold: &gt;77.5% = Abnormal</div>
             </div>
 
             {/* T-Wave */}
@@ -411,9 +419,13 @@ const SessionDetail = () => {
               </div>
               <div className="morph-value">{(beat_morphology.t_abnormality_avg * 100).toFixed(1)}%</div>
               <div className="morph-label">Abnormality Probability</div>
-              <div className="progress-bar morph-bar mt-4">
+              <div className="progress-bar morph-bar mt-4" style={{ position: 'relative' }}>
                 <div className="progress-fill fill-t" style={{ width: `${beat_morphology.t_abnormality_avg * 100}%` }}></div>
+                <div className="morph-threshold-line" style={{ left: '77.5%' }}>
+                  <span className="threshold-label">77.5%</span>
+                </div>
               </div>
+              <div className="morph-threshold-note">Threshold: &gt;77.5% = Abnormal</div>
             </div>
           </div>
 
@@ -425,6 +437,7 @@ const SessionDetail = () => {
           <div className="rhythm-grid">
             <div className="probability-card glass-card">
               <h4 className="card-title">Gated Fusion Probabilities</h4>
+              <p className="card-subtitle">Session-level final output from Late Fusion model</p>
               <div className="chart-container">
                 <ResponsiveContainer width="100%" height={250}>
                   <BarChart data={probData} layout="vertical" margin={{ top: 5, right: 40, left: 20, bottom: 5 }}>
@@ -446,6 +459,7 @@ const SessionDetail = () => {
 
             <div className="timeline-card glass-card">
               <h4 className="card-title">Analysis Timeline (10s Windows)</h4>
+              <p className="card-subtitle">Per-window rhythm snapshot — click any block to drill into individual beats ↓</p>
               <div className="timeline-blocks">
                 {window_details.map((win, idx) => {
                   const riskClass = win.prediction_label === 'AF' ? 'risk-high' :
@@ -599,6 +613,12 @@ const SessionDetail = () => {
                       <div className="dominant-badge mt-4">
                         Dominant: {activeLateFusion.rhythm_contribution >= activeLateFusion.morphology_contribution ? 'Rhythm' : 'Morphology'}
                       </div>
+                      <p className="fusion-insight-note">
+                        {activeLateFusion.rhythm_contribution >= activeLateFusion.morphology_contribution
+                          ? `Rhythm patterns drove ${Math.round(activeLateFusion.rhythm_contribution * 100)}% of the final AI decision — temporal beat regularity was the key discriminator.`
+                          : `Wave morphology drove ${Math.round(activeLateFusion.morphology_contribution * 100)}% of the final AI decision — P/QRS/T shape features were the key discriminator.`
+                        }
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -752,6 +772,25 @@ const SessionDetail = () => {
               {/* 1x20 Mini-Heatmap strip at the bottom */}
               <div className="heatmap-strip-container">
                 <span className="vector-row-label" style={{ fontSize: '0.8rem' }}>Machine-Eye Heatmap Vector (20-Dimensional View)</span>
+                {/* Color Legend */}
+                <div className="heatmap-legend-row">
+                  <span className="heatmap-legend-item">
+                    <span className="heatmap-legend-dot" style={{ background: 'rgba(16,185,129,0.75)' }}></span>
+                    Rhythm Normal
+                  </span>
+                  <span className="heatmap-legend-item">
+                    <span className="heatmap-legend-dot" style={{ background: 'rgba(239,68,68,0.75)' }}></span>
+                    Rhythm Abnormal
+                  </span>
+                  <span className="heatmap-legend-item">
+                    <span className="heatmap-legend-dot" style={{ background: 'rgba(249,115,22,0.75)' }}></span>
+                    Morphology Feature
+                  </span>
+                  <span className="heatmap-legend-item">
+                    <span className="heatmap-legend-dot" style={{ background: 'rgba(99,102,241,0.65)' }}></span>
+                    Count Feature
+                  </span>
+                </div>
                 <div className="heatmap-strip-row">
                   {[
                     { name: 'R_Norm', val: activeLateFusion.rhythm_features[0], type: 'r_norm' },
@@ -807,6 +846,14 @@ const SessionDetail = () => {
             </div>
           </div>
         </>
+      )}
+      {/* Empty State: Late Fusion not available */}
+      {!isCaregiver && !activeLateFusion && (
+        <div className="fusion-empty-state glass-card mt-top">
+          <Zap size={32} style={{ color: 'var(--text-secondary)', opacity: 0.35 }} />
+          <p className="fusion-empty-title">Late Fusion data not available</p>
+          <span className="fusion-empty-desc">This session may have been analyzed before the Late Fusion pipeline was deployed.</span>
+        </div>
       )}
     </>
   )}
