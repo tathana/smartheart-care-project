@@ -185,10 +185,12 @@ const SessionDetail = () => {
   const [loading, setLoading] = useState(true);
   const [showBeats, setShowBeats] = useState(false);
   const [selectedWindow, setSelectedWindow] = useState(null);
+  const [activeFusionWindowId, setActiveFusionWindowId] = useState(null);
   const [focusSampleIndex, setFocusSampleIndex] = useState(null);
 
   const userRole = localStorage.getItem('smartheart_role') || 'role_doctor';
   const isCaregiver = userRole === 'role_caregiver';
+
 
 
   useEffect(() => {
@@ -215,6 +217,11 @@ const SessionDetail = () => {
 
   const { summary, probabilities, pipeline_status, beat_morphology, window_details, status } = data;
   const isRefused = status === 'refused' || summary?.prediction_label === 'Unknown';
+
+  const activeLateFusion = activeFusionWindowId 
+    ? (window_details.find(w => w.window_id === activeFusionWindowId)?.late_fusion || data.late_fusion)
+    : data.late_fusion;
+
 
   const probData = probabilities?.calibrated ? [
     { name: 'Normal',  value: (probabilities.calibrated.normal_prob_cal || 0) * 100, color: '#10B981' },
@@ -289,9 +296,10 @@ const SessionDetail = () => {
         </div>
         <div className="assessment-footer">
           <Info size={18} />
-          <span>{getCaregiverRecommendation(summary.prediction_label, summary.recommendation)}</span>
+          <span>{isCaregiver ? getCaregiverRecommendation(summary.prediction_label, summary.recommendation) : summary.recommendation}</span>
         </div>
       </div>
+
 
       {/* ── ECG Signal Viewer (always shown) ── */}
       <div className="section-title mt-top">
@@ -463,8 +471,345 @@ const SessionDetail = () => {
               </div>
             </div>
           </div>
+
+          {/* ── Late Fusion Analysis (Doctor Only) ── */}
+          {!isCaregiver && activeLateFusion && (
+            <>
+              <div className="section-title mt-top">
+                <Zap size={24} className="icon-cyan" />
+                <h3>Late Fusion & Decision Space</h3>
+              </div>
+
+              {/* Dedicated Selector Bar */}
+              <div className="glass-card mb-4" style={{ padding: '1rem', overflowX: 'auto', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                  เลือกหน้าต่างควบคุมวิเคราะห์ (Late Fusion & ECG):
+                </span>
+                <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+                  <button
+                    style={{
+                      background: activeFusionWindowId === null ? 'var(--accent-blue)' : 'transparent',
+                      color: activeFusionWindowId === null ? '#fff' : 'var(--accent-blue)',
+                      border: '1.5px solid var(--accent-blue)',
+                      cursor: 'pointer',
+                      padding: '0.35rem 0.85rem',
+                      borderRadius: '6px',
+                      fontWeight: 600,
+                      fontSize: '0.8rem',
+                      transition: 'all 0.15s ease'
+                    }}
+                    onClick={() => setActiveFusionWindowId(null)}
+                  >
+                    ค่าเฉลี่ยเซสชัน (Average)
+                  </button>
+                  {window_details.map((win, idx) => {
+                    const isSelected = activeFusionWindowId === win.window_id;
+                    return (
+                      <button
+                        key={`pill-${win.window_id}`}
+                        style={{
+                          background: isSelected ? 'var(--accent-blue)' : 'transparent',
+                          color: isSelected ? '#fff' : 'var(--text-primary)',
+                          border: isSelected ? '1.5px solid var(--accent-blue)' : '1px solid #cbd5e1',
+                          cursor: 'pointer',
+                          padding: '0.35rem 0.85rem',
+                          borderRadius: '6px',
+                          fontWeight: isSelected ? 700 : 500,
+                          fontSize: '0.8rem',
+                          transition: 'all 0.15s ease'
+                        }}
+                        onClick={() => {
+                          setActiveFusionWindowId(win.window_id);
+                          // Jump to this window's middle in ECGViewer
+                          const ds_scale = 3000 / (data.original_sample_count || 37504);
+                          const windowMidRaw = idx * 1250 + 625;
+                          const windowMidDs = Math.floor(windowMidRaw * ds_scale);
+                          setFocusSampleIndex(windowMidDs);
+                        }}
+                      >
+                        Win {idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Selected Window Info Banner */}
+              {activeFusionWindowId ? (
+                <div className="selected-window-banner">
+                  <span>
+                    กำลังแสดงผลจำลองคุณลักษณะของ: 🧠 <strong>หน้าต่างที่ {window_details.findIndex(w => w.window_id === activeFusionWindowId) + 1} (Win {window_details.findIndex(w => w.window_id === activeFusionWindowId) + 1})</strong>
+                  </span>
+                  <button className="clear-selection-btn" onClick={() => setActiveFusionWindowId(null)}>
+                    ดูค่าเฉลี่ยเซสชัน
+                  </button>
+                </div>
+              ) : (
+                <div className="selected-window-banner" style={{ background: 'rgba(16, 185, 129, 0.05)', borderColor: 'rgba(16, 185, 129, 0.15)' }}>
+                  <span>📊 กำลังแสดงผล: <strong>ค่าเฉลี่ยของทั้งเซสชัน (Session Average)</strong></span>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>เลือกปุ่ม Win ด้านบนเพื่อเลื่อนคลื่น ECG และดูคุณลักษณะรายหน้าต่าง</span>
+                </div>
+              )}
+
+              <div className="late-fusion-grid">
+                {/* Left Column: Contributions */}
+                <div className="fusion-circle-card glass-card">
+                  <h4 className="card-title">Modality Contributions</h4>
+                  <div className="contribution-container">
+                    <div className="svg-ring-container">
+                      <svg className="contribution-svg" viewBox="0 0 120 120">
+                        <circle className="bg-ring" cx="60" cy="60" r="50" />
+                        <circle
+                          className="rhythm-ring"
+                          cx="60"
+                          cy="60"
+                          r="50"
+                          strokeDasharray={`${2 * Math.PI * 50}`}
+                          strokeDashoffset={`${2 * Math.PI * 50 * (1 - activeLateFusion.rhythm_contribution)}`}
+                        />
+                        <circle
+                          className="morphology-ring"
+                          cx="60"
+                          cy="60"
+                          r="50"
+                          strokeDasharray={`${2 * Math.PI * 50}`}
+                          strokeDashoffset={`${2 * Math.PI * 50 * (1 - activeLateFusion.morphology_contribution)}`}
+                          style={{
+                            transform: `rotate(${activeLateFusion.rhythm_contribution * 360}deg)`,
+                            transformOrigin: '50% 50%'
+                          }}
+                        />
+                      </svg>
+                      <div className="ring-label">
+                        <span className="ring-percentage">
+                          {Math.round(activeLateFusion.rhythm_contribution * 100)}%
+                        </span>
+                        <span className="ring-subtext">Rhythm</span>
+                      </div>
+                    </div>
+                    <div className="contribution-legend">
+                      <div className="legend-item">
+                        <span className="legend-dot rhythm-dot"></span>
+                        <span className="legend-label">Rhythm: {Math.round(activeLateFusion.rhythm_contribution * 100)}%</span>
+                      </div>
+                      <div className="legend-item">
+                        <span className="legend-dot morphology-dot"></span>
+                        <span className="legend-label">Morphology: {Math.round(activeLateFusion.morphology_contribution * 100)}%</span>
+                      </div>
+                      <div className="dominant-badge mt-4">
+                        Dominant: {activeLateFusion.rhythm_contribution >= activeLateFusion.morphology_contribution ? 'Rhythm' : 'Morphology'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column: Grouped Feature Activations */}
+                <div className="vector-grid-card glass-card">
+                  <h4 className="card-title">20-Dimensional Latent Activation Grid</h4>
+                  <p className="section-subtitle-small">จำแนกคุณลักษณะนำเข้าจริงของโมเดล (Rhythm 4D + Morphology 16D)</p>
+                  
+                  <div className="grouped-vector-container">
+                    {/* Row 1: Rhythm (4D) and Beat Count (1D) */}
+                    <div className="vector-group-row">
+                      <div className="vector-group-card">
+                        <span className="vector-group-title">Rhythm Features (4D)</span>
+                        <div className="vector-group-cells">
+                          {[
+                            { name: 'R_Norm', val: activeLateFusion.rhythm_features[0] },
+                            { name: 'R_AF', val: activeLateFusion.rhythm_features[1] },
+                            { name: 'R_PVC', val: activeLateFusion.rhythm_features[2] },
+                            { name: 'R_PAC', val: activeLateFusion.rhythm_features[3] }
+                          ].map((item, idx) => {
+                            const formatted = (item.val >= 0 ? '+' : '') + item.val.toFixed(2);
+                            const opacity = 0.1 + Math.abs(item.val) * 0.7;
+                            return (
+                              <div
+                                key={`rhythm-group-${idx}`}
+                                className="vector-cell rhythm-cell"
+                                style={{
+                                  backgroundColor: item.name === 'R_Norm' ? `rgba(16, 185, 129, ${opacity})` : `rgba(239, 68, 68, ${opacity})`,
+                                  borderColor: item.name === 'R_Norm' ? `rgba(16, 185, 129, ${opacity + 0.2})` : `rgba(239, 68, 68, ${opacity + 0.2})`
+                                }}
+                                title={`${item.name} Probability: ${formatted}`}
+                              >
+                                <span className="cell-index">{item.name}</span>
+                                <span className="cell-value">{formatted}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="vector-group-card">
+                        <span className="vector-group-title">Global Beat Stat (1D)</span>
+                        <div className="vector-group-cells">
+                          <div
+                            className="vector-cell"
+                            style={{
+                              backgroundColor: 'rgba(99, 102, 241, 0.15)',
+                              borderColor: 'rgba(99, 102, 241, 0.35)',
+                              gridColumn: 'span 2'
+                            }}
+                            title={`Beat Count: ${activeLateFusion.morphology_features[0]} beats detected in 10 seconds`}
+                          >
+                            <span className="cell-index">B_Count (Beats)</span>
+                            <span className="cell-value">{Math.round(activeLateFusion.morphology_features[0])}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Row 2: Morphology Features (15D Grouped) */}
+                    <div className="vector-group-card mt-2">
+                      <span className="vector-group-title">Morphology Features (15D Grouped)</span>
+                      <div className="vector-group-row" style={{ gap: '0.75rem' }}>
+                        
+                        {/* P-Wave Features */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                          <span className="vector-row-label" style={{ fontSize: '0.75rem', color: '#3B82F6' }}>P-Wave (5D)</span>
+                          <div className="vector-group-cells" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
+                            {['P_max', 'P_mean', 'P_top3', 'P_cnt', 'P_ratio'].map((name, i) => {
+                              const val = activeLateFusion.morphology_features[1 + i];
+                              const formatted = (val >= 0 ? '+' : '') + val.toFixed(2);
+                              const opacity = 0.1 + Math.abs(val) * 0.7;
+                              return (
+                                <div
+                                  key={`p-wave-${i}`}
+                                  className="vector-cell morphology-cell"
+                                  style={{
+                                    backgroundColor: name === 'P_cnt' ? 'rgba(99,102,241,0.1)' : `rgba(249, 115, 22, ${opacity})`,
+                                    borderColor: name === 'P_cnt' ? 'rgba(99,102,241,0.2)' : `rgba(249, 115, 22, ${opacity + 0.2})`
+                                  }}
+                                  title={`${name}: ${formatted}`}
+                                >
+                                  <span className="cell-index" style={{ fontSize: '0.55rem' }}>{name}</span>
+                                  <span className="cell-value" style={{ fontSize: '0.75rem' }}>{formatted}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* QRS Complex Features */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                          <span className="vector-row-label" style={{ fontSize: '0.75rem', color: '#10B981' }}>QRS Complex (5D)</span>
+                          <div className="vector-group-cells" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
+                            {['Q_max', 'Q_mean', 'Q_top3', 'Q_cnt', 'Q_ratio'].map((name, i) => {
+                              const val = activeLateFusion.morphology_features[6 + i];
+                              const formatted = (val >= 0 ? '+' : '') + val.toFixed(2);
+                              const opacity = 0.1 + Math.abs(val) * 0.7;
+                              return (
+                                <div
+                                  key={`qrs-wave-${i}`}
+                                  className="vector-cell morphology-cell"
+                                  style={{
+                                    backgroundColor: name === 'Q_cnt' ? 'rgba(99,102,241,0.1)' : `rgba(249, 115, 22, ${opacity})`,
+                                    borderColor: name === 'Q_cnt' ? 'rgba(99,102,241,0.2)' : `rgba(249, 115, 22, ${opacity + 0.2})`
+                                  }}
+                                  title={`${name}: ${formatted}`}
+                                >
+                                  <span className="cell-index" style={{ fontSize: '0.55rem' }}>{name}</span>
+                                  <span className="cell-value" style={{ fontSize: '0.75rem' }}>{formatted}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* T-Wave Features */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', gridColumn: 'span 2' }}>
+                          <span className="vector-row-label" style={{ fontSize: '0.75rem', color: '#F59E0B' }}>T-Wave (5D)</span>
+                          <div className="vector-group-cells" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
+                            {['T_max', 'T_mean', 'T_top3', 'T_cnt', 'T_ratio'].map((name, i) => {
+                              const val = activeLateFusion.morphology_features[11 + i];
+                              const formatted = (val >= 0 ? '+' : '') + val.toFixed(2);
+                              const opacity = 0.1 + Math.abs(val) * 0.7;
+                              return (
+                                <div
+                                  key={`t-wave-${i}`}
+                                  className="vector-cell morphology-cell"
+                                  style={{
+                                    backgroundColor: name === 'T_cnt' ? 'rgba(99,102,241,0.1)' : `rgba(249, 115, 22, ${opacity})`,
+                                    borderColor: name === 'T_cnt' ? 'rgba(99,102,241,0.2)' : `rgba(249, 115, 22, ${opacity + 0.2})`
+                                  }}
+                                  title={`${name}: ${formatted}`}
+                                >
+                                  <span className="cell-index" style={{ fontSize: '0.55rem' }}>{name}</span>
+                                  <span className="cell-value" style={{ fontSize: '0.75rem' }}>{formatted}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+
+                  </div>
+
+
+
+              {/* 1x20 Mini-Heatmap strip at the bottom */}
+              <div className="heatmap-strip-container">
+                <span className="vector-row-label" style={{ fontSize: '0.8rem' }}>Machine-Eye Heatmap Vector (20-Dimensional View)</span>
+                <div className="heatmap-strip-row">
+                  {[
+                    { name: 'R_Norm', val: activeLateFusion.rhythm_features[0], type: 'r_norm' },
+                    { name: 'R_AF', val: activeLateFusion.rhythm_features[1], type: 'r_abn' },
+                    { name: 'R_PVC', val: activeLateFusion.rhythm_features[2], type: 'r_abn' },
+                    { name: 'R_PAC', val: activeLateFusion.rhythm_features[3], type: 'r_abn' },
+                    { name: 'B_Count', val: activeLateFusion.morphology_features[0] / 20.0, type: 'cnt' },
+                    ...Array.from({ length: 15 }, (_, k) => {
+                      const names = [
+                        'P_max', 'P_mean', 'P_top3', 'P_cnt', 'P_ratio',
+                        'Q_max', 'Q_mean', 'Q_top3', 'Q_cnt', 'Q_ratio',
+                        'T_max', 'T_mean', 'T_top3', 'T_cnt', 'T_ratio'
+                      ];
+                      return {
+                        name: names[k],
+                        val: activeLateFusion.morphology_features[1 + k],
+                        type: names[k].includes('_cnt') ? 'cnt' : 'm_prob'
+                      };
+                    })
+                  ].map((cell, idx) => {
+                    const opacity = 0.15 + Math.abs(cell.val) * 0.75;
+                    let bgColor = `rgba(249, 115, 22, ${opacity})`;
+                    let bdColor = `rgba(249, 115, 22, ${opacity + 0.1})`;
+                    
+                    if (cell.type === 'r_norm') {
+                      bgColor = `rgba(16, 185, 129, ${opacity})`;
+                      bdColor = `rgba(16, 185, 129, ${opacity + 0.1})`;
+                    } else if (cell.type === 'r_abn') {
+                      bgColor = `rgba(239, 68, 68, ${opacity})`;
+                      bdColor = `rgba(239, 68, 68, ${opacity + 0.1})`;
+                    } else if (cell.type === 'cnt') {
+                      bgColor = `rgba(99, 102, 241, 0.45)`;
+                      bdColor = `rgba(99, 102, 241, 0.65)`;
+                    }
+
+                    return (
+                      <div
+                        key={`heatmap-strip-${idx}`}
+                        className="heatmap-strip-cell"
+                        style={{ backgroundColor: bgColor, borderColor: bdColor }}
+                        title={`${cell.name}: ${cell.val.toFixed(2)}`}
+                      >
+                        <span className="heatmap-cell-value" style={{ color: opacity > 0.6 ? '#fff' : '#1e293b' }}>
+                          {(cell.val > 1 ? cell.val.toFixed(0) : cell.val.toFixed(1))}
+                        </span>
+                        <span className="heatmap-cell-label">{cell.name}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+            </div>
+          </div>
         </>
       )}
+    </>
+  )}
 
       {/* ── Beat Drill-Down Panel (Doctor Only) ── */}
       {!isCaregiver && showBeats && (
