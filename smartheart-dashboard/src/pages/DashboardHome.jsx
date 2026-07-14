@@ -23,9 +23,17 @@ function statusBadgeClass(status) {
   return 'badge-unknown';
 }
 
-function formatStatus(status) {
-  if (!status) return 'No sessions';
+function formatStatus(status, isCaregiver = false) {
+  if (!status) return isCaregiver ? 'ยังไม่มีข้อมูลการตรวจ' : 'No sessions';
   const s = status.toLowerCase();
+  if (isCaregiver) {
+    if (s === 'normal' || s === 'completed') return 'ปกติ';
+    if (s === 'refused') return 'สัญญาณรบกวน';
+    if (s === 'af' || s === 'abnormal' || s === 'critical') return 'ผิดปกติ (AFib)';
+    if (s === 'pac') return 'ผิดปกติ (PAC)';
+    if (s === 'pvc') return 'ผิดปกติ (PVC)';
+    return status;
+  }
   if (s === 'normal') return 'Normal';
   if (s === 'completed') return 'Completed';
   if (s === 'refused') return 'Refused';
@@ -210,20 +218,20 @@ export default function DashboardHome() {
         <div className="header-left">
           <h1 className="dashboard-title">
             <Users size={24} className="title-icon" />
-            {isCaregiver ? 'Assigned Patients' : 'Patients Directory'}
+            {isCaregiver ? 'รายชื่อผู้สูงอายุในความดูแล' : 'Patients Directory'}
           </h1>
           <p className="dashboard-subtitle">
-            {isCaregiver ? 'Select a family member under your care' : 'Search and manage patients sharing clinical data access'}
+            {isCaregiver ? 'เลือกสมาชิกในครอบครัวที่ต้องการติดตามสุขภาพหัวใจและชีพจร' : 'Search and manage patients sharing clinical data access'}
           </p>
         </div>
         <div className="header-right">
           <div className="live-badge">
             <span className="live-dot" />
-            Live
+            {isCaregiver ? 'เชื่อมต่อสด' : 'Live'}
           </div>
           <div className="refresh-info">
             <RefreshCw size={13} />
-            <span>Updated {lastRefresh.toLocaleTimeString()}</span>
+            <span>{isCaregiver ? `อัปเดตเมื่อ ${lastRefresh.toLocaleTimeString()}` : `Updated ${lastRefresh.toLocaleTimeString()}`}</span>
           </div>
         </div>
       </div>
@@ -234,35 +242,35 @@ export default function DashboardHome() {
           <div className="stat-icon stat-icon--blue"><Users size={20} /></div>
           <div className="stat-body">
             <span className="stat-value">{totalPatients}</span>
-            <span className="stat-label">Total Patients</span>
+            <span className="stat-label">{isCaregiver ? 'ผู้สูงอายุในการดูแล' : 'Total Patients'}</span>
           </div>
         </div>
         <div className="stat-card glass-card">
           <div className="stat-icon stat-icon--green"><CheckCircle size={20} /></div>
           <div className="stat-body">
             <span className="stat-value">{normalCount}</span>
-            <span className="stat-label">Normal Status</span>
+            <span className="stat-label">{isCaregiver ? 'สถานะปกติ' : 'Normal Status'}</span>
           </div>
         </div>
         <div className="stat-card glass-card">
           <div className="stat-icon stat-icon--orange"><AlertCircle size={20} /></div>
           <div className="stat-body">
             <span className="stat-value">{abnormalCount}</span>
-            <span className="stat-label">Arrhythmia Detected</span>
+            <span className="stat-label">{isCaregiver ? 'พบชีพจรผิดปกติ' : 'Arrhythmia Detected'}</span>
           </div>
         </div>
         <div className="stat-card glass-card">
           <div className="stat-icon stat-icon--red"><ShieldAlert size={20} /></div>
           <div className="stat-body">
             <span className="stat-value">{refusedCount}</span>
-            <span className="stat-label">Noisy / Refused</span>
+            <span className="stat-label">{isCaregiver ? 'สัญญาณรบกวน' : 'Noisy / Refused'}</span>
           </div>
         </div>
         <div className="stat-card glass-card">
           <div className="stat-icon stat-icon--purple"><Activity size={20} /></div>
           <div className="stat-body">
             <span className="stat-value">{totalSessionsCount}</span>
-            <span className="stat-label">Total Sessions</span>
+            <span className="stat-label">{isCaregiver ? 'จำนวนการตรวจรวม' : 'Total Sessions'}</span>
           </div>
         </div>
       </div>
@@ -273,7 +281,7 @@ export default function DashboardHome() {
           <Search size={18} className="search-icon" />
           <input
             type="text"
-            placeholder="Search by name, email or phone..."
+            placeholder={isCaregiver ? 'ค้นหาด้วยชื่อ อีเมล หรือเบอร์โทร...' : 'Search by name, email or phone...'}
             className="search-input"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -286,7 +294,10 @@ export default function DashboardHome() {
               {chip === 'Normal' && <CheckCircle size={13} />}
               {chip === 'Abnormal' && <AlertCircle size={13} />}
               {chip === 'Refused' && <ShieldAlert size={13} />}
-              {chip}
+              {chip === 'All' ? (isCaregiver ? 'ทั้งหมด' : 'All') :
+               chip === 'Normal' ? (isCaregiver ? 'ปกติ' : 'Normal') :
+               chip === 'Abnormal' ? (isCaregiver ? 'ชีพจรผิดปกติ' : 'Abnormal') :
+               (isCaregiver ? 'สัญญาณรบกวน' : 'Refused')}
               {chip !== 'All' && (
                 <span className="chip-count">
                   {chip === 'Normal' ? normalCount :
@@ -298,12 +309,17 @@ export default function DashboardHome() {
           ))}
         </div>
         <div className="filter-right">
-          <span className="session-count-label">{filteredPatients.length} patient{filteredPatients.length !== 1 ? 's' : ''}</span>
+          <span className="session-count-label">
+            {isCaregiver 
+              ? `พบผู้สูงอายุ ${filteredPatients.length} คน`
+              : `${filteredPatients.length} patient${filteredPatients.length !== 1 ? 's' : ''}`
+            }
+          </span>
           <select className="sort-select" value={sort} onChange={(e) => setSort(e.target.value)}>
-            <option value="Name A-Z">Name: A → Z</option>
-            <option value="Name Z-A">Name: Z → A</option>
-            <option value="Last Measured">Last Measured</option>
-            <option value="Session Count">Sessions count</option>
+            <option value="Name A-Z">{isCaregiver ? 'เรียงชื่อ: ก → ฮ' : 'Name: A → Z'}</option>
+            <option value="Name Z-A">{isCaregiver ? 'เรียงชื่อ: ฮ → ก' : 'Name: Z → A'}</option>
+            <option value="Last Measured">{isCaregiver ? 'ตรวจวัดล่าสุด' : 'Last Measured'}</option>
+            <option value="Session Count">{isCaregiver ? 'จำนวนการตรวจ' : 'Session Count'}</option>
           </select>
         </div>
       </div>
@@ -312,72 +328,92 @@ export default function DashboardHome() {
       {filteredPatients.length === 0 ? (
         <div className="empty-state">
           <Users size={48} className="empty-icon" />
-          <h3>No Patients Found</h3>
-          <p>{search || filter !== 'All' ? 'Try adjusting your filters or search query.' : 'No patients have shared access with you yet.'}</p>
+          <h3>{isCaregiver ? 'ไม่พบข้อมูลผู้สูงอายุ' : 'No Patients Found'}</h3>
+          <p>
+            {isCaregiver
+              ? (search || filter !== 'All' ? 'ลองปรับตัวกรองหรือคำค้นหาของคุณอีกครั้ง' : 'ยังไม่มีผู้สูงอายุแชร์ข้อมูลสุขภาพให้คุณในขณะนี้')
+              : (search || filter !== 'All' ? 'Try adjusting your filters or search query.' : 'No patients have shared access with you yet.')
+            }
+          </p>
           {(search || filter !== 'All') && (
             <button className="filter-chip filter-chip--active" onClick={() => { setSearch(''); setFilter('All'); }}>
-              Clear Filters
+              {isCaregiver ? 'ล้างตัวกรอง' : 'Clear Filters'}
             </button>
           )}
         </div>
       ) : (
         <div className="patients-grid">
-          {filteredPatients.map((patient) => (
-            <Link key={patient.user_id} to={`/patient/${patient.user_id}`} className="patient-card glass-card">
-              <div className="patient-card-header">
-                <div className="patient-info-block">
-                  <span className="patient-name">{patient.full_name}</span>
-                  <span className="patient-meta-desc">
-                    {patient.gender || 'Unknown gender'}{patient.age ? `, ${patient.age} yrs` : ''}
+          {filteredPatients.map((patient) => {
+            // Translate gender to Thai for Caregiver view
+            let displayGender = patient.gender || (isCaregiver ? 'ไม่ระบุเพศ' : 'Unknown gender');
+            if (isCaregiver && patient.gender) {
+              if (patient.gender.toLowerCase() === 'male') displayGender = 'เพศชาย';
+              else if (patient.gender.toLowerCase() === 'female') displayGender = 'เพศหญิง';
+            }
+            const ageSuffix = isCaregiver ? ' ปี' : ' yrs';
+            
+            return (
+              <Link key={patient.user_id} to={`/patient/${patient.user_id}`} className="patient-card glass-card">
+                <div className="patient-card-header">
+                  <div className="patient-info-block">
+                    <span className="patient-name">{patient.full_name}</span>
+                    <span className="patient-meta-desc">
+                      {displayGender}{patient.age ? `, ${patient.age}${ageSuffix}` : ''}
+                    </span>
+                  </div>
+                  <span className={`status-badge ${statusBadgeClass(patient.last_session_status)}`}>
+                    {formatStatus(patient.last_session_status, isCaregiver)}
                   </span>
                 </div>
-                <span className={`status-badge ${statusBadgeClass(patient.last_session_status)}`}>
-                  {formatStatus(patient.last_session_status)}
-                </span>
-              </div>
 
-              <div className="patient-contact-info">
-                <div className="contact-item">
-                  <Mail size={12} />
-                  <span>{patient.email || '—'}</span>
-                </div>
-                <div className="contact-item">
-                  <Phone size={12} />
-                  <span>{patient.phone || '—'}</span>
-                </div>
-              </div>
-
-              {patient.last_session_status ? (
-                <>
-                  <div className="patient-latest-measured">
-                    <Clock size={12} />
-                    <span>Last Measured: {formatTime(patient.last_session_time)}</span>
+                <div className="patient-contact-info">
+                  <div className="contact-item">
+                    <Mail size={12} />
+                    <span>{patient.email || '—'}</span>
                   </div>
-                  {patient.last_session_hr && (
-                    <div className="patient-hr-row">
-                      <Heart size={14} className="patient-hr-icon" />
-                      <span className="patient-hr-value">
-                        {Number(patient.last_session_hr).toFixed(1)} <span className="patient-hr-unit">bpm</span>
-                      </span>
-                    </div>
-                  )}
-                  {renderMiniECGStrip(patient.last_session_status, patient.last_session_hr)}
-                </>
-              ) : (
-                <div className="no-measured-placeholder">
-                  <span>No recorded measurements yet</span>
+                  <div className="contact-item">
+                    <Phone size={12} />
+                    <span>{patient.phone || '—'}</span>
+                  </div>
                 </div>
-              )}
 
-              <div className="patient-card-footer">
-                <span className="patient-session-count">{patient.total_sessions} session{patient.total_sessions !== 1 ? 's' : ''}</span>
-                <span className="view-profile-btn">
-                  View Profile
-                  <ChevronRight size={14} />
-                </span>
-              </div>
-            </Link>
-          ))}
+                {patient.last_session_status ? (
+                  <>
+                    <div className="patient-latest-measured">
+                      <Clock size={12} />
+                      <span>{isCaregiver ? 'ตรวจวัดล่าสุด: ' : 'Last Measured: '}{formatTime(patient.last_session_time)}</span>
+                    </div>
+                    {patient.last_session_hr && (
+                      <div className="patient-hr-row">
+                        <Heart size={14} className="patient-hr-icon" />
+                        <span className="patient-hr-value">
+                          {Number(patient.last_session_hr).toFixed(1)} <span className="patient-hr-unit">{isCaregiver ? 'ครั้ง/นาที' : 'bpm'}</span>
+                        </span>
+                      </div>
+                    )}
+                    {renderMiniECGStrip(patient.last_session_status, patient.last_session_hr)}
+                  </>
+                ) : (
+                  <div className="no-measured-placeholder">
+                    <span>{isCaregiver ? 'ยังไม่มีข้อมูลการตรวจวัด' : 'No recorded measurements yet'}</span>
+                  </div>
+                )}
+
+                <div className="patient-card-footer">
+                  <span className="patient-session-count">
+                    {isCaregiver 
+                      ? `ตรวจไปแล้ว ${patient.total_sessions} ครั้ง`
+                      : `${patient.total_sessions} session${patient.total_sessions !== 1 ? 's' : ''}`
+                    }
+                  </span>
+                  <span className="view-profile-btn">
+                    {isCaregiver ? 'ดูประวัติสุขภาพ' : 'View Profile'}
+                    <ChevronRight size={14} />
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>
