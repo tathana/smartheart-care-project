@@ -187,6 +187,7 @@ const SessionDetail = () => {
   const [selectedWindow, setSelectedWindow] = useState(null);
   const [activeFusionWindowId, setActiveFusionWindowId] = useState(null);
   const [focusSampleIndex, setFocusSampleIndex] = useState(null);
+  const [showAdvancedRefused, setShowAdvancedRefused] = useState(false);
 
   const userRole = localStorage.getItem('smartheart_role') || 'role_doctor';
   const isCaregiver = userRole === 'role_caregiver';
@@ -251,6 +252,8 @@ const SessionDetail = () => {
                 pipelineStatus={pipeline_status}
                 beatMorphology={beat_morphology}
                 probabilities={probabilities}
+                lateFusion={data.late_fusion}
+                windowDetails={window_details}
                 avgHeartRate={window_details?.length > 0 ? (window_details.reduce((acc, w) => acc + (w.rr_feature?.hr_avg || 0), 0) / window_details.length).toFixed(1) : '78.4'}
                 durationSeconds={window_details?.length > 0 ? window_details.length * 10 : 30}
                 signalQuality={pipeline_status?.signal_quality || 'Excellent'}
@@ -272,6 +275,37 @@ const SessionDetail = () => {
           pipelineStatus={pipeline_status}
           isRefused={isRefused}
         />
+      )}
+
+      {/* ── [Doctor Only] Advanced Toggle for Refused Sessions ── */}
+      {!isCaregiver && isRefused && (
+        <div className="advanced-toggle-container glass-card" style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.25rem', marginBottom: '1.25rem', border: '1.5px solid var(--accent-blue)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <ShieldAlert style={{ color: '#F59E0B' }} size={24} />
+            <div>
+              <span style={{ fontWeight: '600', display: 'block', fontSize: '0.95rem' }}>[โหมดแพทย์] แสดงผลประเมินดิบของโมเดล (Advanced Reference Mode)</span>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>ใช้เพื่อตรวจสอบลักษณะคลื่นและความสับสนของโมเดลเท่านั้น ห้ามใช้เพื่อวินิจฉัยรักษาคนไข้</span>
+            </div>
+          </div>
+          <button
+            className="btn-toggle-advanced"
+            onClick={() => setShowAdvancedRefused(!showAdvancedRefused)}
+            style={{
+              background: showAdvancedRefused ? '#EF4444' : '#06B6D4',
+              color: '#fff',
+              border: 'none',
+              padding: '0.5rem 1rem',
+              borderRadius: '6px',
+              cursor: 'pointer',
+              fontWeight: '600',
+              fontSize: '0.85rem',
+              transition: 'all 0.2s ease',
+              boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+            }}
+          >
+            {showAdvancedRefused ? '✕ ปิดข้อมูลดิบ' : '🔓 เปิดข้อมูลดิบ'}
+          </button>
+        </div>
       )}
 
       {/* ── Final Assessment Card ── */}
@@ -357,8 +391,17 @@ const SessionDetail = () => {
       )}
 
       {/* ── Beat-Level Morphology + 10s Rhythm Classifiers (Doctor Only) ── */}
-      {!isRefused && !isCaregiver && (
+      {(!isRefused || showAdvancedRefused) && !isCaregiver && (
         <>
+          {isRefused && (
+            <div className="warning-banner-red glass-card" style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1.5px solid #EF4444', color: '#EF4444', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <AlertTriangle size={24} />
+              <div>
+                <strong style={{ display: 'block', fontSize: '0.95rem' }}>คำเตือนเรื่องความปลอดภัยทางคลินิก (Safety Warning)</strong>
+                <span style={{ fontSize: '0.85rem', opacity: 0.9 }}>สัญญาณนี้ไม่ผ่านเกณฑ์ทดสอบความน่าเชื่อถือของ AI (Safety Gate 5) ข้อมูลวิเคราะห์ด้านล่างแสดงผลสำหรับทดสอบเครื่องมือเท่านั้น ห้ามนำไปอ้างอิงเพื่อรักษาเด็ดขาด</span>
+              </div>
+            </div>
+          )}
           {/* Morphology Analysis */}
           <div className="section-title mt-top">
             <Zap size={24} className="icon-cyan" />
@@ -487,8 +530,17 @@ const SessionDetail = () => {
           </div>
 
           {/* ── Late Fusion Analysis (Doctor Only) ── */}
-          {!isCaregiver && activeLateFusion && (
+          {(!isRefused || showAdvancedRefused) && !isCaregiver && activeLateFusion && (
             <>
+              {isRefused && (
+                <div className="warning-banner-red glass-card" style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1.5px solid #EF4444', color: '#EF4444', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '1.5rem' }}>
+                  <AlertTriangle size={24} />
+                  <div>
+                    <strong style={{ display: 'block', fontSize: '0.95rem' }}>คำเตือนเรื่องความปลอดภัยทางคลินิก (Safety Warning)</strong>
+                    <span style={{ fontSize: '0.85rem', opacity: 0.9 }}>ข้อมูล Late Fusion นี้ประมวลผลจากสัญญาณที่มีความไม่แน่นอนสูงมาก ไม่เหมาะแก่การนำไปวินิจฉัยทางคลินิก</span>
+                  </div>
+                </div>
+              )}
               <div className="section-title mt-top">
                 <Zap size={24} className="icon-cyan" />
                 <h3>Late Fusion & Decision Space</h3>

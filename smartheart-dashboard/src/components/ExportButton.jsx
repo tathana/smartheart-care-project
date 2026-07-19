@@ -255,7 +255,7 @@ const ExportButton = ({
       // ── 8-9. MORPHOLOGY ANALYSIS & PROBABILITY DISTRIBUTION (SIDE-BY-SIDE) ──
       const colW = 87; // Total width is 180, so 87 + 6 gap + 87 = 180
       const colGap = 6;
-      const bottomSecH = 36;
+      const bottomSecH = 46; // increased height for threshold notes
       
       // Column Left: Morphology Analysis
       doc.setFont('helvetica', 'bold');
@@ -272,37 +272,71 @@ const ExportButton = ({
       drawCard(margin, y, colW, bottomSecH, [255, 255, 255], [226, 232, 240]);
       drawCard(margin + colW + colGap, y, colW, bottomSecH, [255, 255, 255], [226, 232, 240]);
       
-      // Left Column Contents (Morphology)
-      const morphItems = [
-        ['P Wave Abnormality (Atrial)', beatMorphology?.p_abnormality_avg],
-        ['QRS Abnormality (Ventricular)', beatMorphology?.qrs_abnormality_avg],
-        ['T Wave Abnormality (Repolarization)', beatMorphology?.t_abnormality_avg],
+      // Left Column Contents (Morphology) with threshold markers
+      const morphItemsWithThreshold = [
+        { label: 'P Wave Abnormality (Atrial)',        val: beatMorphology?.p_abnormality_avg,   threshold: 0.90 },
+        { label: 'QRS Abnormality (Ventricular)',      val: beatMorphology?.qrs_abnormality_avg, threshold: 0.775 },
+        { label: 'T Wave Abnormality (Repolarization)',val: beatMorphology?.t_abnormality_avg,   threshold: 0.775 },
       ];
       
-      let leftY = y + 5;
-      morphItems.forEach(([label, val]) => {
+      let leftY = y + 4;
+      morphItemsWithThreshold.forEach(({ label, val, threshold }) => {
         const pct = val !== undefined && val !== null ? val : 0;
+        const isAbn = pct > threshold;
+        const barColor = isAbn ? [239, 68, 68] : [59, 130, 246]; // red-500 if abnormal, blue-500 if normal
+        const barW = 58; // narrower to leave room for % label
         
+        // Label
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7);
+        doc.setFontSize(6.5);
         doc.setTextColor(100, 116, 139);
         doc.text(label, margin + 4, leftY);
+
+        // Badge: Normal / Abnormal
+        const badgeBg  = isAbn ? [254, 226, 226] : [209, 250, 229];
+        const badgeTxt = isAbn ? [220, 38,  38]  : [6,  95,  70];
+        doc.setFillColor(badgeBg[0], badgeBg[1], badgeBg[2]);
+        doc.roundedRect(margin + 4 + barW + 4, leftY - 3.2, 14, 3.5, 0.8, 0.8, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.5);
+        doc.setTextColor(badgeTxt[0], badgeTxt[1], badgeTxt[2]);
+        doc.text(isAbn ? 'ABNORMAL' : 'NORMAL', margin + 4 + barW + 11, leftY - 0.3, { align: 'center' });
         
         // Bar Background
         doc.setFillColor(241, 245, 249);
-        doc.roundedRect(margin + 4, leftY + 1.5, 65, 3, 0.5, 0.5, 'F');
+        doc.roundedRect(margin + 4, leftY + 1.2, barW, 3, 0.5, 0.5, 'F');
         
-        // Bar Fill
-        doc.setFillColor(59, 130, 246); // blue-500
-        doc.roundedRect(margin + 4, leftY + 1.5, 65 * pct, 3, 0.5, 0.5, 'F');
+        // Bar Fill (color by status)
+        doc.setFillColor(barColor[0], barColor[1], barColor[2]);
+        doc.roundedRect(margin + 4, leftY + 1.2, barW * pct, 3, 0.5, 0.5, 'F');
+
+        // Threshold dashed line
+        doc.setDrawColor(239, 68, 68); // red
+        doc.setLineWidth(0.35);
+        doc.setLineDash([0.8, 0.8], 0);
+        const thresholdX = margin + 4 + barW * threshold;
+        doc.line(thresholdX, leftY + 0.8, thresholdX, leftY + 4.6);
+        doc.setLineDash([], 0);
+
+        // Threshold label above line
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(4.5);
+        doc.setTextColor(239, 68, 68);
+        doc.text(`${(threshold * 100).toFixed(0)}%`, thresholdX, leftY + 0.5, { align: 'center' });
         
         // Percentage Value
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.5);
-        doc.setTextColor(15, 23, 42);
-        doc.text(`${(pct * 100).toFixed(1)}%`, margin + colW - 4, leftY + 4, { align: 'right' });
+        doc.setTextColor(isAbn ? 220 : 15, isAbn ? 38 : 23, isAbn ? 38 : 42);
+        doc.text(`${(pct * 100).toFixed(1)}%`, margin + 4 + barW - 1, leftY + 4, { align: 'right' });
+
+        // Threshold note
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(4.8);
+        doc.setTextColor(148, 163, 184);
+        doc.text(`Threshold: >${(threshold * 100).toFixed(0)}% = Abnormal`, margin + 4, leftY + 6.8);
         
-        leftY += 9.5;
+        leftY += 11.5;
       });
 
       // Right Column Contents (Probability)
@@ -452,15 +486,23 @@ const ExportButton = ({
       doc.setLineWidth(0.4);
       doc.rect(gridX, gridY, gridW, gridH);
 
-      // Lead description badge over the grid (wider for the long device name, drawn on top of waveform so it masks it)
+      // Lead description badge over the grid
       doc.setFillColor(255, 255, 255);
       doc.rect(gridX + 2, gridY + 2, 78, 4.5, 'F');
       doc.setDrawColor(226, 232, 240);
       doc.rect(gridX + 2, gridY + 2, 78, 4.5);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7);
-      doc.setTextColor(71, 85, 105); // slate-600
+      doc.setTextColor(71, 85, 105);
       doc.text('Lead I  •  Max-ECG Monitor (Movesense)  •  25 mm/s  •  10 mm/mV', gridX + 3, gridY + 5.2);
+
+      // Illustrative note (bottom-right of ECG box)
+      doc.setFillColor(255, 251, 235); // amber-50
+      doc.roundedRect(gridX + gridW - 60, gridY + gridH - 5.5, 58, 4.5, 1, 1, 'F');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(5.5);
+      doc.setTextColor(180, 83, 9); // amber-700
+      doc.text('* Waveform is AI-rendered for visual reference, not raw signal data', gridX + gridW - 59, gridY + gridH - 2.2);
 
       y += gridH + 6;
 
@@ -471,44 +513,73 @@ const ExportButton = ({
       doc.text('Clinical Interpretation & Physician Annotations', margin, y);
       y += 5;
 
-      drawCard(margin, y, pageW - margin * 2, 42, [255, 255, 255], [226, 232, 240]);
+      drawCard(margin, y, pageW - margin * 2, 46, [255, 255, 255], [226, 232, 240]);
 
-      // Left section: Dotted lines for handwritten comments
+      // Left section: Physician Notes
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139);
       doc.text('PHYSICIAN NOTES & REMARKS', margin + 6, y + 6);
 
-      // Draw dotted comments lines
+      // Dotted lines for handwritten comments
       doc.setLineDash([1, 1], 0);
       doc.setDrawColor(203, 213, 225);
       doc.setLineWidth(0.4);
-      doc.line(margin + 6, y + 15, 105, y + 15);
-      doc.line(margin + 6, y + 24, 105, y + 24);
-      doc.line(margin + 6, y + 33, 105, y + 33);
-      doc.setLineDash([], 0); // Reset line dash
+      doc.line(margin + 6, y + 14, 108, y + 14);
+      doc.line(margin + 6, y + 22, 108, y + 22);
+      doc.line(margin + 6, y + 30, 108, y + 30);
+      doc.line(margin + 6, y + 38, 108, y + 38);
+      doc.setLineDash([], 0);
 
-      // Middle separator line
+      // Middle separator
       doc.setDrawColor(226, 232, 240);
-      doc.line(112, y + 4, 112, y + 38);
+      doc.setLineWidth(0.4);
+      doc.line(114, y + 4, 114, y + 42);
 
-      // Right section: Doctor Signature block
+      // Right section: Signature block with stamp circle
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.setTextColor(100, 116, 139);
+      doc.text('PHYSICIAN VERIFICATION', 117, y + 6);
+
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
+      doc.setFontSize(7.5);
       doc.setTextColor(51, 65, 85);
-      doc.text('Physician Signature: _______________________', 119, y + 14);
-      doc.setFontSize(7);
-      doc.setTextColor(148, 163, 184);
-      doc.text('Licensed Cardiologist / Qualified Clinical MD', 119, y + 19);
+      doc.text('Signature:', 117, y + 13);
+      doc.setLineDash([1, 1], 0);
+      doc.setDrawColor(203, 213, 225);
+      doc.line(130, y + 13, pageW - margin - 4, y + 13);
+      doc.setLineDash([], 0);
 
-      doc.setFontSize(8);
+      doc.setFontSize(6.5);
+      doc.setTextColor(148, 163, 184);
+      doc.text('Licensed Cardiologist / Qualified Clinical MD', 117, y + 17.5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
       doc.setTextColor(51, 65, 85);
-      doc.text('Verification Date:   ____ / ____ / ________', 119, y + 29);
-      doc.setFontSize(7);
-      doc.setTextColor(148, 163, 184);
-      doc.text('Patient ECG assessment verification date', 119, y + 34);
+      doc.text('Date:', 117, y + 25);
+      doc.setLineDash([1, 1], 0);
+      doc.setDrawColor(203, 213, 225);
+      doc.line(128, y + 25, pageW - margin - 4, y + 25);
+      doc.setLineDash([], 0);
 
-      y += 48;
+      // Stamp circle (official seal look)
+      const stampCx = pageW - margin - 12;
+      const stampCy = y + 37;
+      doc.setDrawColor(13, 148, 136); // teal-600
+      doc.setLineWidth(0.5);
+      doc.circle(stampCx, stampCy, 8, 'D');
+      doc.setLineWidth(0.25);
+      doc.circle(stampCx, stampCy, 6.5, 'D');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(4);
+      doc.setTextColor(13, 148, 136);
+      doc.text('VERIFIED', stampCx, stampCy - 0.5, { align: 'center' });
+      doc.setFontSize(3.5);
+      doc.text('SMARTHEART AI', stampCx, stampCy + 2.5, { align: 'center' });
+
+      y += 52;
 
       // ── 11. MEDICAL DISCLAIMER (FIXED Warning Icon & Emojis) ────
       drawCard(margin, y, pageW - margin * 2, 18, [255, 251, 235], [253, 230, 138], 0.5); // amber-50 / amber-200
