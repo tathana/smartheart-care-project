@@ -18,7 +18,8 @@ if ($releaseUntracked) {
 $commit = (git -C $repoRoot rev-parse HEAD).Trim()
 $branch = (git -C $repoRoot branch --show-current).Trim()
 if (-not $commit -or $commit.Length -ne 40) { throw "Cannot resolve the release commit." }
-if (-not (git -C $repoRoot cat-file -e "$PreviousCommit^{commit}" 2>$null)) {
+git -C $repoRoot cat-file -e "$PreviousCommit^{commit}" 2>$null
+if ($LASTEXITCODE -ne 0) {
     throw "PreviousCommit is not a valid local commit: $PreviousCommit"
 }
 
