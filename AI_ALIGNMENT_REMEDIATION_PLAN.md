@@ -1144,7 +1144,8 @@ Rollback ใช้ previous immutable API image/commit และ restart เฉ�
 - [x] Compose ไม่มี hard-coded secret และไม่ใช้ implicit latest
 - [x] Manifest generator + artifact checksums พร้อม
 - [x] Backup/migration/smoke/rollback runbook พร้อม
-- [ ] Clean release commit และ push exact SHA
+- [x] Clean release commit สร้างแล้วบน `codex/ai-alignment`
+- [ ] Push exact SHA ไป remote
 - [ ] Final manifest ระบุ release/previous commit จริง
 - [ ] Fresh production backup + external copy verified
 - [ ] Production migrations applied

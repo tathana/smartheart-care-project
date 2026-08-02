@@ -8,8 +8,12 @@ $ErrorActionPreference = "Stop"
 $backendRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $repoRoot = (Resolve-Path (Join-Path $backendRoot "..")).Path
 
-$status = git -C $repoRoot status --porcelain
-if ($status) { throw "Release manifest requires a clean Git worktree." }
+$trackedStatus = git -C $repoRoot status --porcelain --untracked-files=no
+if ($trackedStatus) { throw "Release manifest requires no tracked working-tree changes." }
+$releaseUntracked = git -C $repoRoot ls-files --others --exclude-standard -- SmartHeart-Care-App smart-heart-backend smartheart-dashboard AI_ALIGNMENT_REMEDIATION_PLAN.md
+if ($releaseUntracked) {
+    throw "Release manifest refuses untracked files inside release scope: $($releaseUntracked -join ', ')"
+}
 
 $commit = (git -C $repoRoot rev-parse HEAD).Trim()
 $branch = (git -C $repoRoot branch --show-current).Trim()

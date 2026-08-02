@@ -22,7 +22,7 @@ The manifest generator records exact source/previous commits and SHA-256 hashes 
 
 ## Production blocker
 
-No GCP mutation was performed. The local workstation does not have the `gcloud` command, so server state could not be independently inspected or changed from this environment. Production also requires a reviewed clean commit, pushed immutable SHA, final manifest, fresh backup, migrations, controlled API/Nginx switch, and authenticated smoke evidence.
+No GCP mutation was performed. A local release commit exists, but the workstation does not have the `gcloud` command, so server state could not be independently inspected or changed from this environment. Production still requires the immutable SHA to be pushed, a final manifest, fresh backup, migrations, controlled API/Nginx switch, and authenticated smoke evidence.
 
 ## Safety statement
 
