@@ -1,0 +1,147 @@
+{
+  "contract_version": "round7-preprocessing-regression-v1",
+  "e2e_reproducibility": {
+    "float_decimal_places": 8,
+    "identical_within_contract_precision": true,
+    "runs": 2
+  },
+  "execution_scope": "local engineering regression; no model retraining or clinical validation",
+  "gcp_touched": false,
+  "preprocessing": {
+    "all_nonconstant_windows_zscore": true,
+    "all_windows_finite": true,
+    "all_windows_float32": true,
+    "all_windows_shape_1000": true,
+    "audit": {
+      "artifact_sha256": "7d4748a61da52bd7303033fa2b263c58f096e9962c0ac8e16bd0d2ce9c71504f",
+      "bandpass_application_count": 1,
+      "contract_version": "smartheart-preprocessing-v1.0.0",
+      "input_samples": 2751,
+      "non_finite_replaced": 4,
+      "normalization_scope": "per_window",
+      "output_samples": 3000,
+      "pipeline_order": [
+        "sanitize_non_finite",
+        "polyphase_resample",
+        "bandpass_filter_once",
+        "split_non_overlapping_windows",
+        "right_zero_pad_partial_window",
+        "clip_outliers_per_window",
+        "zscore_per_window",
+        "cast_float32"
+      ],
+      "resampled_samples": 2201,
+      "source_sampling_rate_hz": 125,
+      "target_sampling_rate_hz": 100,
+      "window_count": 3,
+      "windows": [
+        {
+          "clipped_samples": 14,
+          "dtype": "float32",
+          "finite": true,
+          "index": 0,
+          "output_max": 5.69518661,
+          "output_mean": -0.0,
+          "output_min": -0.47997651,
+          "output_std": 0.99999999,
+          "padded_samples": 0,
+          "shape": [
+            1000
+          ],
+          "valid_samples_before_padding": 1000
+        },
+        {
+          "clipped_samples": 7,
+          "dtype": "float32",
+          "finite": true,
+          "index": 1,
+          "output_max": 0.71905237,
+          "output_mean": -0.0,
+          "output_min": -5.14849615,
+          "output_std": 1.0,
+          "padded_samples": 0,
+          "shape": [
+            1000
+          ],
+          "valid_samples_before_padding": 1000
+        },
+        {
+          "clipped_samples": 14,
+          "dtype": "float32",
+          "finite": true,
+          "index": 2,
+          "output_max": 5.67665195,
+          "output_mean": 1e-08,
+          "output_min": -0.42732465,
+          "output_std": 1.00000001,
+          "padded_samples": 799,
+          "shape": [
+            1000
+          ],
+          "valid_samples_before_padding": 201
+        }
+      ]
+    }
+  },
+  "round6_to_round7": {
+    "absolute_probability_deltas": {
+      "calibrated": {
+        "af_prob_cal": 0.0,
+        "normal_prob_cal": 0.0,
+        "pac_prob_cal": 0.0,
+        "pvc_prob_cal": 0.0
+      },
+      "raw": {
+        "af_prob": 0.0,
+        "normal_prob": 0.0,
+        "pac_prob": 2e-08,
+        "pvc_prob": 2e-08
+      }
+    },
+    "after_probabilities": {
+      "calibrated": {
+        "af_prob_cal": 0.00115037,
+        "normal_prob_cal": 0.99893873,
+        "pac_prob_cal": 0.02569539,
+        "pvc_prob_cal": 0.01033191
+      },
+      "raw": {
+        "af_prob": 0.0120449,
+        "normal_prob": 0.97474778,
+        "pac_prob": 0.08574686,
+        "pvc_prob": 0.0681149
+      }
+    },
+    "app_api_contract_unchanged": true,
+    "artifact_sha256": {
+      "consumer_contract": "036cd2a72d63a98c75ddbe4722f2e11eba3eef8826ce6f1f608296bb44d4d1e1",
+      "fusion_calibration": "06ad8c5aba677b20dcf35617fa15a7c6d55b5b652ed3dce22177d9d665017513",
+      "fusion_checkpoint": "1fb51a70c17f2182e209043095f6981298bd949911f9737eefa32f4373c1a811",
+      "fusion_checkpoint_manifest": "c95e637db19d2a8f2d83de15be2d242479d9153e2ef0ea21a1977d5e722ca040",
+      "fusion_feature_schema": "40afe1d362d9d007a1dfedc4ac305fbf0e2073bfb4c82a310e7e740d405908a0",
+      "morphology_checkpoint": "5f0256ef0877cbeea5fa8238347aa0a00be40447499caa6dcf10b21544ff8b81",
+      "morphology_thresholds": "39a382b1c3937ea730d858264f9ff3d0c669f5629d9b96abe1f395995fa8f913",
+      "rhythm_calibration": "576189057e790dea12412913c63ab37908fdc642da88290ebb8f4a7e70a62aac",
+      "rhythm_checkpoint": "9b8205335481e79e5ae3e2a15244276f9a75b261dc5f14a3d9d00da6e26d131e",
+      "safety_gate": "bed0bf0423d5f98fd129609de051814efcf2f6bc9c68efe088110212f602566c"
+    },
+    "before_probabilities": {
+      "calibrated": {
+        "af_prob_cal": 0.00115037,
+        "normal_prob_cal": 0.99893873,
+        "pac_prob_cal": 0.02569539,
+        "pvc_prob_cal": 0.01033191
+      },
+      "raw": {
+        "af_prob": 0.0120449,
+        "normal_prob": 0.97474778,
+        "pac_prob": 0.08574688,
+        "pvc_prob": 0.06811488
+      }
+    },
+    "invariants_unchanged": true,
+    "maximum_absolute_probability_delta": 2e-08,
+    "model_and_consumer_artifacts_unchanged": true
+  },
+  "test_labels_used_for_tuning": false
+}

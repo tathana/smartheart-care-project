@@ -16,8 +16,8 @@ class ResultScreen extends StatelessWidget {
     }
 
     final summary = result.summary;
-    final label = summary.predictionLabel;
-    final isUnknown = label.toLowerCase() == 'unknown';
+    final label = summary.displayPrimaryLabel ?? summary.predictionLabel;
+    final isUnknown = !summary.resultValid || label.toLowerCase() == 'unknown';
     final isNormal = label.toLowerCase() == 'normal';
     
     final Color riskColor = isUnknown 
@@ -28,11 +28,11 @@ class ResultScreen extends StatelessWidget {
         ? Icons.security_rounded
         : (isNormal ? Icons.check_circle_rounded : Icons.warning_rounded);
 
-    final String displayLabel = isUnknown ? 'Analysis Refused' : label;
+    final String displayLabel = isUnknown ? 'AI Result Unavailable' : label;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Clinical Analysis'),
+        title: const Text('ECG Assessment'),
         centerTitle: true,
         automaticallyImplyLeading: false, // Prevent going back to processing screen
       ),
@@ -45,9 +45,9 @@ class ResultScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(vertical: 32),
               decoration: BoxDecoration(
-                color: riskColor.withOpacity(0.1),
+                color: riskColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: riskColor.withOpacity(0.3)),
+                border: Border.all(color: riskColor.withValues(alpha: 0.3)),
               ),
               child: Column(
                 children: [
@@ -68,12 +68,12 @@ class ResultScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   if (!isUnknown)
                     Text(
-                      'Confidence: ${(summary.confidenceScore * 100).toStringAsFixed(1)}%',
+                      'Primary model score: ${(summary.confidenceScore * 100).toStringAsFixed(1)}%',
                       style: const TextStyle(fontSize: 18, color: Colors.black87),
                     )
                   else
                     const Text(
-                      'Deterministic Safety Gate Active',
+                      'Signal did not pass the 4-gate acceptance check',
                       style: TextStyle(fontSize: 16, color: Colors.black54, fontWeight: FontWeight.w500),
                     ),
                 ],
@@ -81,13 +81,47 @@ class ResultScreen extends StatelessWidget {
             ),
             
             const SizedBox(height: 24),
+
+            if (result.attentionAlert != null && !isUnknown) ...[
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.orange.shade300),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.notification_important_rounded, color: Colors.orange.shade900),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(result.attentionAlert!.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          Text(result.attentionAlert!.message),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'This is an in-app review notice, not a diagnosis or emergency alert.',
+                            style: TextStyle(fontSize: 12, color: Colors.black54),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
             
             // --- 2. Middle Section: Risk Badge ---
             Center(
               child: Chip(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 label: Text(
-                  isUnknown ? 'SAFETY SHIELD ACTIVE' : '${summary.riskLevel.toUpperCase()} RISK',
+                  isUnknown ? 'PLEASE RECORD AGAIN' : '${summary.riskLevel.toUpperCase()} RISK',
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 backgroundColor: riskColor,

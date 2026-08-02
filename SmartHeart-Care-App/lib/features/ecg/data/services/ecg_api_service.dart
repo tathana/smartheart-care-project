@@ -3,6 +3,7 @@ import '../../../../core/api/endpoints.dart';
 import '../models/session_upload_request.dart';
 import '../models/upload_response.dart';
 import '../models/ai_analysis_response.dart';
+import '../models/processing_status_response.dart';
 
 class EcgApiService {
   final ApiClient _apiClient;
@@ -22,5 +23,10 @@ class EcgApiService {
       Endpoints.getAnalysis(sessionId),
     );
     return AIAnalysisResponse.fromJson(response.data);
+  }
+
+  Future<ProcessingStatusResponse> getProcessingStatus(String sessionId) async {
+    final response = await _apiClient.get(Endpoints.getProcessingStatus(sessionId));
+    return ProcessingStatusResponse.fromJson(response.data);
   }
 }

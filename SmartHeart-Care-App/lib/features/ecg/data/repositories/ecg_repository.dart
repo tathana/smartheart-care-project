@@ -26,7 +26,7 @@ class EcgRepository {
     }
   }
 
-  /// Polls the analysis endpoint until the status is 'completed' or 'failed'
+  /// Polls the lightweight lifecycle endpoint, then fetches analysis only when ready.
   /// Throws an exception if polling exceeds [maxAttempts]
   Future<AIAnalysisResponse> pollAnalysis(
     String sessionId, {
@@ -36,16 +36,20 @@ class EcgRepository {
     int attempts = 0;
     while (attempts < maxAttempts) {
       try {
-        final analysis = await getAnalysis(sessionId);
-        // Assuming backend returns status in lowercase
-        final status = analysis.status.toLowerCase();
-        
-        if (status == 'completed' || status == 'failed' || status == 'refused') {
-          return analysis;
+        final processing = await _apiService.getProcessingStatus(sessionId);
+        final status = processing.status.toLowerCase();
+
+        if (processing.stalled) {
+          throw ApiException(message: processing.message, statusCode: 408);
+        }
+        if (status == 'failed') {
+          throw ApiException(message: processing.message, statusCode: 500);
+        }
+        if (status == 'completed' || status == 'refused') {
+          return await getAnalysis(sessionId);
         }
       } on ApiException catch (e) {
-        // If it's a 404, it might just mean the processing hasn't saved the analysis row yet.
-        // We continue polling. If it's another error, we rethrow immediately.
+        // A brief 404 can occur immediately after upload transaction propagation.
         if (e.statusCode != 404) {
           rethrow;
         }

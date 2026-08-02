@@ -1,0 +1,43 @@
+{
+  "version": "round6-v1",
+  "consumers": ["SmartHeart-Care-App", "smartheart-dashboard"],
+  "upload_required_paths": ["status", "message", "session_id"],
+  "analysis_required_paths": [
+    "analysis_id",
+    "session_id",
+    "model_version",
+    "status",
+    "created_at",
+    "summary.prediction_label",
+    "summary.risk_level",
+    "summary.recommendation",
+    "summary.reasoning_message",
+    "summary.consistency_score",
+    "summary.confidence_score",
+    "probabilities.raw.normal_prob",
+    "probabilities.raw.af_prob",
+    "probabilities.raw.pvc_prob",
+    "probabilities.raw.pac_prob",
+    "probabilities.calibrated.normal_prob_cal",
+    "probabilities.calibrated.af_prob_cal",
+    "probabilities.calibrated.pvc_prob_cal",
+    "probabilities.calibrated.pac_prob_cal",
+    "pipeline_status.signal_quality",
+    "pipeline_status.beat_detection",
+    "pipeline_status.morphology_consistency",
+    "pipeline_status.safety_gate",
+    "window_details",
+    "late_fusion"
+  ],
+  "signal_required_paths": [
+    "session_id",
+    "signal",
+    "sample_count",
+    "original_sample_count",
+    "source_fs",
+    "r_peaks",
+    "window_boundaries",
+    "is_sliced"
+  ],
+  "beats_required_paths": ["session_id", "beats"]
+}

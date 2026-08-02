@@ -52,7 +52,8 @@ class UploadService:
                 end_time=request.end_time,
                 signal_quality="Unknown", # Will be updated by AI later
                 reliability_score=request.mobile_sqi_score,
-                status=SessionStatus.UPLOADED # Set initial status
+                status=SessionStatus.UPLOADED.value,
+                status_message="ECG uploaded; analysis is queued."
             )
             db.add(new_session)
 

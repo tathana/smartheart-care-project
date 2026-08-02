@@ -1,0 +1,19 @@
+{
+  "contract_version": "smartheart-alert-processing-v1.0.0",
+  "processing_states": ["uploaded", "processing", "completed", "refused", "failed"],
+  "terminal_states": ["completed", "refused", "failed"],
+  "retryable_terminal_states": ["refused", "failed"],
+  "processing_stale_after_seconds": 900,
+  "alert_type": "high_risk_attention",
+  "trigger": {
+    "session_status": "completed",
+    "safety_decision": "PASSED",
+    "risk_level": "High"
+  },
+  "idempotency_key": "{session_id}:high_risk_attention:v1",
+  "delivery": "in_app_polling",
+  "audience": ["patient", "authorized_doctor", "authorized_caregiver"],
+  "prohibited_claims": ["diagnosis", "emergency_dispatch", "guaranteed_notification"],
+  "refused_policy": "Explain that the AI result is unavailable and keep raw ECG visible to authorized viewers; do not create a high-risk attention alert.",
+  "failed_policy": "Return a non-sensitive failure message and permit retry; do not create a high-risk attention alert."
+}

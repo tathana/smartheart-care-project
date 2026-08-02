@@ -1,0 +1,33 @@
+{
+  "artifact_version": "1.0",
+  "gate_version": "phase2g-notebook17-v1.0.0",
+  "source_experiment": "phase2g_safety_gate_validation",
+  "source_notebook": "notebooks/02_phase2_hybrid/17_clinical_safety_gate_validation.ipynb",
+  "source_validation_manifest_sha256": "939b790c45ba21fd4d63e005fa946eccccce51bfa7031ca9bccbf9a2e8fac72c",
+  "scope": "component-level engineering verification with simulated signals",
+  "not_clinical_validation": true,
+  "thresholds": {
+    "flatline_std_min": 0.05,
+    "mobile_sqi_min": 0.6,
+    "beats_count_min": 3,
+    "stability_min": 0.35
+  },
+  "comparators": {
+    "flatline": "pass_if_greater_than_or_equal",
+    "mobile_sqi": "pass_if_greater_than_or_equal",
+    "beats_count": "pass_if_greater_than_or_equal",
+    "stability": "pass_if_greater_than_or_equal"
+  },
+  "ai_uncertainty": {
+    "used_as_refusal_gate": false,
+    "warning_if_greater_than": 0.9,
+    "warning_threshold_provenance": "Former Backend refusal threshold repurposed as a non-refusal warning; not fitted or validated by Notebook 17."
+  },
+  "raw_amplitude_contract": {
+    "threshold_applied_to": "stored raw samples before preprocessing",
+    "notebook_validation_unit": "simulated unitless amplitude",
+    "production_transport_observed": "Movesense native integer samples forwarded without amplitude conversion and stored as float32",
+    "threshold_transfer_to_movesense_scale_validated": false,
+    "limitation": "Notebook 17 flatline performance metrics cannot be claimed for Movesense recordings until device-scale validation is performed."
+  }
+}

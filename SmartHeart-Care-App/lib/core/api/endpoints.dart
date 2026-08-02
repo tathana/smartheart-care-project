@@ -27,6 +27,7 @@ class Endpoints {
   // ═══════════════════════════════════════════════════════════
   static const String uploadSession = '/v1/sessions';
   static String getAnalysis(String sessionId) => '/v1/analysis/$sessionId';
+  static String getProcessingStatus(String sessionId) => '/v1/sessions/$sessionId/status';
 }
 
 enum _Env { usb, wifi, cloud }

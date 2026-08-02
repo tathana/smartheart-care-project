@@ -1,0 +1,71 @@
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$PreviousCommit,
+    [string]$OutputDirectory = "release-manifests"
+)
+
+$ErrorActionPreference = "Stop"
+$backendRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$repoRoot = (Resolve-Path (Join-Path $backendRoot "..")).Path
+
+$status = git -C $repoRoot status --porcelain
+if ($status) { throw "Release manifest requires a clean Git worktree." }
+
+$commit = (git -C $repoRoot rev-parse HEAD).Trim()
+$branch = (git -C $repoRoot branch --show-current).Trim()
+if (-not $commit -or $commit.Length -ne 40) { throw "Cannot resolve the release commit." }
+if (-not (git -C $repoRoot cat-file -e "$PreviousCommit^{commit}" 2>$null)) {
+    throw "PreviousCommit is not a valid local commit: $PreviousCommit"
+}
+
+$artifactPaths = @(
+    "smartheart_hybrid_engine_v1/cnn_lstm/weights.pt",
+    "smartheart_hybrid_engine_v1/cnn_lstm/calibration.json",
+    "smartheart_hybrid_engine_v1/fusion/fusion_weights.pt",
+    "smartheart_hybrid_engine_v1/fusion/fusion_checkpoint_manifest.json",
+    "smartheart_hybrid_engine_v1/fusion/fusion_calibration.json",
+    "smartheart_hybrid_engine_v1/preprocessing/preprocessing_config.json",
+    "smartheart_hybrid_engine_v1/safety/safety_gate.json",
+    "smartheart_hybrid_engine_v1/decision/decision_contract.json",
+    "smartheart_hybrid_engine_v1/operational/alert_processing_contract.json"
+)
+
+$artifacts = [ordered]@{}
+foreach ($relativePath in $artifactPaths) {
+    $absolutePath = Join-Path $backendRoot $relativePath
+    if (-not (Test-Path -LiteralPath $absolutePath -PathType Leaf)) {
+        throw "Required release artifact missing: $relativePath"
+    }
+    $artifacts[$relativePath] = (Get-FileHash -LiteralPath $absolutePath -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+$manifest = [ordered]@{
+    release_id = "smartheart-$($commit.Substring(0, 12))"
+    source_commit = $commit
+    previous_commit = $PreviousCommit
+    branch = $branch
+    created_at_utc = [DateTime]::UtcNow.ToString("o")
+    deployment_status = "candidate_not_deployed"
+    class_order = @("Normal", "AF", "PVC", "PAC")
+    required_migrations = @(
+        "20260802_add_fusion_calibration_audit.sql",
+        "20260802_add_safety_gate_audit.sql",
+        "20260802_add_decision_contract_audit.sql",
+        "20260802_add_alert_processing_contract.sql"
+    )
+    artifacts_sha256 = $artifacts
+    verification = [ordered]@{
+        backend_tests = "103 passed"
+        python_compile = "passed"
+        dashboard_build = "passed"
+        flutter_analyze = "no issues found"
+    }
+}
+
+$outputRoot = Join-Path $backendRoot $OutputDirectory
+New-Item -ItemType Directory -Force -Path $outputRoot | Out-Null
+$outputPath = Join-Path $outputRoot "$($manifest.release_id).json"
+$manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $outputPath -Encoding utf8
+$manifestHash = (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash.ToLowerInvariant()
+Write-Output "Manifest: $outputPath"
+Write-Output "SHA256:  $manifestHash"

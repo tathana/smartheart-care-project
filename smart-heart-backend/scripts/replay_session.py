@@ -76,8 +76,8 @@ def replay_session(session_id: str):
         print("[+] Rhythm Classification Completed:")
         print(f"   - Normal: {rhythm_probs['normal']*100:.2f}%")
         print(f"   - Atrial Fibrillation (AF): {rhythm_probs['af']*100:.2f}%")
-        print(f"   - Premature Atrial Contractions (PAC): {rhythm_probs['pac']*100:.2f}%")
         print(f"   - Premature Ventricular Contractions (PVC): {rhythm_probs['pvc']*100:.2f}%")
+        print(f"   - Premature Atrial Contractions (PAC): {rhythm_probs['pac']*100:.2f}%")
 
         # 7. Final Hybrid Gating
         print("-" * 60)
@@ -85,7 +85,8 @@ def replay_session(session_id: str):
         
         # Clinical Refusal Safety Rules
         # Calculate uncertainty (entropy of normalized probs)
-        probs_array = np.array([rhythm_probs['normal'], rhythm_probs['af'], rhythm_probs['pac'], rhythm_probs['pvc']])
+        from smartheart_hybrid_engine_v1.class_contract import ordered_probability_vector
+        probs_array = ordered_probability_vector(rhythm_probs)
         entropy = -np.sum(probs_array * np.log(probs_array + 1e-9))
         uncertainty = entropy / np.log(4) # Normalized entropy [0, 1]
 

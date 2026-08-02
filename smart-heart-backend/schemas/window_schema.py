@@ -15,12 +15,12 @@ class WindowAiAnalysisSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     normal_prob: float
     af_prob: float
-    pac_prob: float
     pvc_prob: float
+    pac_prob: float
     normal_prob_cal: float
     af_prob_cal: float
-    pac_prob_cal: float
     pvc_prob_cal: float
+    pac_prob_cal: float
     consistency_score: float
     entropy_score: float
     confidence_score: float
@@ -48,4 +48,3 @@ class WindowAnalysisSchema(BaseModel):
     rr_feature: Optional[WindowRrFeatureSchema] = None
     ai_analysis: Optional[WindowAiAnalysisSchema] = None
     late_fusion: Optional[LateFusionSchema] = None
-

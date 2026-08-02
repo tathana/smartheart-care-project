@@ -48,7 +48,11 @@ CREATE TABLE IF NOT EXISTS ecg_sessions (
     avg_heart_rate REAL,
     signal_quality VARCHAR(50),
     reliability_score REAL,
-    status VARCHAR(50) DEFAULT 'uploaded' -- uploaded, processing, completed, failed
+    status VARCHAR(50) DEFAULT 'uploaded', -- uploaded, processing, completed, refused, failed
+    status_message TEXT,
+    status_updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    processing_started_at TIMESTAMP WITH TIME ZONE,
+    processing_finished_at TIMESTAMP WITH TIME ZONE
 );
 
 -- 6. HEALTH NOTE TABLE
@@ -70,7 +74,17 @@ CREATE TABLE IF NOT EXISTS alerts (
     user_id VARCHAR(50) REFERENCES users(user_id) ON DELETE CASCADE,
     session_id VARCHAR(50) REFERENCES ecg_sessions(session_id) ON DELETE CASCADE,
     alert_type VARCHAR(100),
-    alert_time TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    alert_key VARCHAR(255) NOT NULL UNIQUE,
+    severity VARCHAR(50) NOT NULL DEFAULT 'attention',
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'open',
+    source VARCHAR(100) NOT NULL DEFAULT 'clinical_safety_gate',
+    contract_version VARCHAR(100) NOT NULL,
+    contract_artifact_sha256 VARCHAR(64) NOT NULL,
+    alert_time TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    acknowledged_at TIMESTAMP WITH TIME ZONE,
+    acknowledged_by_user_id VARCHAR(50) REFERENCES users(user_id) ON DELETE SET NULL
 );
 
 -- 8. ECG RAW REFERENCE TABLE (File Storage Metadata)
@@ -93,6 +107,15 @@ CREATE TABLE IF NOT EXISTS session_results (
     recommendation TEXT,
     risk_level VARCHAR(50),
     report_summary TEXT,
+    safety_gate_version VARCHAR(100),
+    safety_decision VARCHAR(20),
+    safety_failed_gates_json TEXT,
+    safety_warnings_json TEXT,
+    safety_audit_json TEXT,
+    decision_contract_version VARCHAR(100),
+    decision_mode VARCHAR(100),
+    decision_artifact_sha256 VARCHAR(64),
+    secondary_alerts_json TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -141,6 +164,10 @@ CREATE TABLE IF NOT EXISTS ai_analysis (
     af_prob_cal REAL,
     pac_prob_cal REAL,
     pvc_prob_cal REAL,
+    fusion_logits_json TEXT,
+    fusion_probs_raw_json TEXT,
+    fusion_calibration_method VARCHAR(100),
+    fusion_calibration_artifact_sha256 VARCHAR(64),
     consistency_score REAL,
     entropy_score REAL,
     confidence_score REAL,

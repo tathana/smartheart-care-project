@@ -14,7 +14,8 @@ from schemas.common_schema import BaseResponse
 from services.auth_service import AuthService
 from services.security import get_current_user, RoleChecker
 from services.permission_service import PermissionService
-from database.models import User, AccessPermission, EcgSession
+from database.models import User, AccessPermission, Alert, EcgSession
+from schemas.alert_schema import AlertListSchema, ProcessingStatusSchema
 
 # Configure logging
 logging.basicConfig(
@@ -281,6 +282,8 @@ def list_patients(db: Session = Depends(get_db), current_user: User = Depends(ge
         
         last_session_time = None
         last_session_status = None
+        last_session_ai_label = None
+        last_session_requires_attention = False
         last_session_hr = None
         
         if total_sessions > 0:
@@ -288,7 +291,12 @@ def list_patients(db: Session = Depends(get_db), current_user: User = Depends(ge
             last_session_time = last_s.start_time
             last_session_status = last_s.status
             if last_s.status == "completed" and last_s.session_result:
-                last_session_status = last_s.session_result.final_label
+                last_session_ai_label = last_s.session_result.final_label
+            last_session_requires_attention = db.query(Alert).filter(
+                Alert.session_id == last_s.session_id,
+                Alert.alert_type == "high_risk_attention",
+                Alert.status == "open",
+            ).first() is not None
             last_session_hr = last_s.avg_heart_rate
             
         result.append(PatientListItem(
@@ -301,6 +309,8 @@ def list_patients(db: Session = Depends(get_db), current_user: User = Depends(ge
             total_sessions=total_sessions,
             last_session_time=last_session_time,
             last_session_status=last_session_status,
+            last_session_ai_label=last_session_ai_label,
+            last_session_requires_attention=last_session_requires_attention,
             last_session_hr=last_session_hr
         ))
     return result
@@ -369,12 +379,14 @@ def list_sessions(user_id: Optional[str] = None, db: Session = Depends(get_db), 
         
     res = []
     for s in sessions:
-        # Check if there is a completed session result to use as status
-        status_str = s.status
         ai_confidence = None
         if s.status == "completed" and s.session_result:
-            status_str = s.session_result.final_label
             ai_confidence = s.session_result.final_confidence
+        attention_alert = db.query(Alert).filter(
+            Alert.session_id == s.session_id,
+            Alert.alert_type == "high_risk_attention",
+            Alert.status == "open",
+        ).first()
         
         res.append({
             "session_id": s.session_id,
@@ -385,11 +397,31 @@ def list_sessions(user_id: Optional[str] = None, db: Session = Depends(get_db), 
             "avg_heart_rate": s.avg_heart_rate,
             "signal_quality": s.signal_quality,
             "reliability_score": s.reliability_score,
-            "status": status_str,
-            "ai_label": status_str if s.status == "completed" else None,
+            "status": s.status,
+            "status_message": s.status_message,
+            "status_updated_at": s.status_updated_at.isoformat() if s.status_updated_at else None,
+            "ai_label": s.session_result.final_label if s.status == "completed" and s.session_result else None,
             "ai_confidence": ai_confidence,
+            "requires_attention": attention_alert is not None,
         })
     return {"sessions": res}
+
+
+@app.get("/v1/sessions/{session_id}/status", response_model=ProcessingStatusSchema, tags=["Sessions"])
+def get_processing_status(session_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Poll-safe lifecycle endpoint; available before an analysis result exists."""
+    if not PermissionService.can_view_session(db, current_user, session_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied to this session")
+    session = db.query(EcgSession).filter(EcgSession.session_id == session_id).first()
+    from services.processing_status_service import ProcessingStatusService
+    return ProcessingStatusService.serialize(session)
+
+
+@app.get("/v1/alerts", response_model=AlertListSchema, tags=["Alerts"])
+def list_attention_alerts(open_only: bool = True, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Returns only alerts belonging to the patient or explicitly shared patients."""
+    from services.alert_service import AlertService
+    return AlertListSchema(alerts=AlertService.list_visible(db, current_user, open_only=open_only))
 
 
 @app.get("/v1/sessions/{session_id}/signal", tags=["Sessions"])
@@ -452,4 +484,6 @@ def get_session_analysis(session_id: str, db: Session = Depends(get_db), current
     if not PermissionService.can_view_session(db, current_user, session_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied to this analysis data")
         
-    return AnalysisService.get_analysis_by_session_id(db=db, session_id=session_id)
+    return AnalysisService.get_analysis_by_session_id(
+        db=db, session_id=session_id, viewer_role=current_user.role_id
+    )

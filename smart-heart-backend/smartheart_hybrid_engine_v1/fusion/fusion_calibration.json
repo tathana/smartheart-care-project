@@ -1,0 +1,22 @@
+{
+  "artifact_version": "1.0",
+  "method": "positive_per_class_temperature_scaling",
+  "fit_split": "validation",
+  "objective": "BCEWithLogitsLoss",
+  "optimizer": "L-BFGS",
+  "class_order": ["Normal", "AF", "PVC", "PAC"],
+  "temperatures": {
+    "Normal": 1.2175499200820923,
+    "AF": 1.3190358877182007,
+    "PVC": 1.3979216814041138,
+    "PAC": 1.781643271446228
+  },
+  "source_fusion_checkpoint_sha256": "1fb51a70c17f2182e209043095f6981298bd949911f9737eefa32f4373c1a811",
+  "source_artifact_sha256": "8e5dc6fe55c577735266c51349c71a0ce69011cfb14ff2822d1dfa65828aa811",
+  "source_experiment": "phase2e_post_fusion_calibration",
+  "source_notebook": "notebooks/02_phase2_hybrid/15_post_fusion_calibration.ipynb",
+  "source_metrics": "experiments/phase2e_post_fusion_calibration/metrics/post_fusion_calibration_metrics.json",
+  "final_evaluation_split": "test",
+  "test_labels_used_for_optimization": false,
+  "decision_threshold": 0.5
+}

@@ -1,0 +1,29 @@
+{
+  "manifest_version": "1.0",
+  "active_checkpoint": {
+    "file": "fusion_weights.pt",
+    "sha256": "1fb51a70c17f2182e209043095f6981298bd949911f9737eefa32f4373c1a811",
+    "architecture": "FusionMLP(20,64,32,4)",
+    "class_order": ["Normal", "AF", "PVC", "PAC"],
+    "source_experiment": "phase2d_corrected_holdout_fusion",
+    "source_notebook": "notebooks/02_phase2_hybrid/14_corrected_fusion_evaluation.ipynb",
+    "source_artifact": "experiments/phase2d_corrected/checkpoints/best_fusion_cnn_lstm_corrected.pt",
+    "selection_split": "validation",
+    "final_evaluation_split": "test",
+    "best_epoch": 1
+  },
+  "replaced_checkpoint": {
+    "sha256": "e20896064f83090d3c346e6697653d36801c77622cd528593df3dd91417c7609",
+    "baseline": "GCP deployed commit 81018e9a46d093d976b212e9c6e133ff7a335f21 and local Round 0/1"
+  },
+  "research_metrics": {
+    "fusion_test_f1_macro": 0.8688379016903506,
+    "fusion_test_auroc_macro": 0.9724890652238767,
+    "decision_threshold": 0.5,
+    "qualification": "These metrics require the complete Notebook 14 protocol, including its per-class rhythm calibration and corrected evaluation data. Replacing this checkpoint alone does not reproduce them."
+  },
+  "known_limitations": [
+    "Training rhythm meta-features were in-sample rather than out-of-fold.",
+    "Round 2 retains the Backend scalar rhythm calibration; per-class calibration is introduced in Round 3."
+  ]
+}

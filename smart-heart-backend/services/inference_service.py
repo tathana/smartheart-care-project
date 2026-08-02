@@ -6,6 +6,7 @@ import json
 from datetime import timedelta
 import numpy as np
 import pandas as pd
+from scipy.special import expit
 from typing import List, Dict, Any
 from sqlalchemy.orm import Session
 
@@ -36,7 +37,8 @@ class InferenceService:
             logger.error(f"[Inference] Session {session_id} not found in DB.")
             return
             
-        session_record.status = SessionStatus.PROCESSING
+        from services.processing_status_service import ProcessingStatusService
+        ProcessingStatusService.transition(session_record, SessionStatus.PROCESSING)
         db.commit()
 
         try:
@@ -63,7 +65,7 @@ class InferenceService:
             ecg_signal = StorageService.load_ecg_signal(raw_ref.file_path)
             
             # 3. preprocess()
-            logger.info("[Inference] Preprocessing ECG (Resample to 100Hz, Filter, Normalize)...")
+            logger.info("[Inference] Applying versioned per-window preprocessing contract...")
             preprocessed_signal = InferenceService._preprocess(ecg_signal, raw_ref.source_sampling_rate, session_id)
             
             # 4. create_windows()
@@ -94,19 +96,21 @@ class InferenceService:
                 window_beats_df = pd.DataFrame(per_beat_probs, columns=["p_prob", "qrs_prob", "t_prob"])
                 
                 from smartheart_hybrid_engine_v1.fusion.morphology_aggregator import MorphologyAggregator
+                from smartheart_hybrid_engine_v1.class_contract import (
+                    ordered_probability_vector,
+                    probability_dict,
+                    validate_fusion_feature_schema,
+                )
                 threshold_path = "smartheart_hybrid_engine_v1/thresholds/thresholds_v1.json"
+                feature_schema_path = "smartheart_hybrid_engine_v1/fusion/feature_schema.json"
+                validate_fusion_feature_schema(feature_schema_path)
                 aggregator = MorphologyAggregator(threshold_path)
                 aggregated_dict = aggregator.aggregate_window(window_beats_df)
                 morph_feature_vector = aggregator.get_ordered_feature_vector(aggregated_dict)
                 
                 # Reorder rhythm probabilities matching feature schema: normal, af, pvc, pac
                 rhythm_probs_cal = calibration_dict["probs_cal"]
-                rhythm_features = np.array([
-                    rhythm_probs_cal["normal_cal"],
-                    rhythm_probs_cal["af_cal"],
-                    rhythm_probs_cal["pvc_cal"],
-                    rhythm_probs_cal["pac_cal"]
-                ], dtype=np.float32)
+                rhythm_features = ordered_probability_vector(rhythm_probs_cal, suffix="_cal")
                 
                 fusion_input = np.concatenate([rhythm_features, morph_feature_vector]) # shape (20,)
                 
@@ -117,17 +121,33 @@ class InferenceService:
                 input_tensor = torch.tensor(fusion_input, dtype=torch.float32).to(loader.device)
                 with torch.no_grad():
                     fusion_logits = loader.fusion_model(input_tensor)
-                    fusion_probs = torch.sigmoid(fusion_logits).cpu().numpy()
-                    if len(fusion_probs.shape) > 1:
-                        fusion_probs = fusion_probs[0]
-                
-                # Re-map back to normal, af, pac, pvc
-                final_calibrated_probs = {
-                    "normal_cal": float(fusion_probs[0]),
-                    "af_cal": float(fusion_probs[1]),
-                    "pac_cal": float(fusion_probs[3]),
-                    "pvc_cal": float(fusion_probs[2])
-                }
+                    fusion_logits_array = fusion_logits.cpu().numpy().reshape(-1)
+
+                from smartheart_hybrid_engine_v1.calibration_contract import (
+                    calibrate_fusion_logits,
+                    load_fusion_temperatures,
+                )
+                fusion_calibration_path = os.path.join(
+                    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    "smartheart_hybrid_engine_v1",
+                    "fusion",
+                    "fusion_calibration.json",
+                )
+                fusion_checkpoint_path = os.path.join(
+                    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    "smartheart_hybrid_engine_v1",
+                    "fusion",
+                    "fusion_weights.pt",
+                )
+                fusion_temperatures, fusion_calibration_artifact = load_fusion_temperatures(
+                    fusion_calibration_path, fusion_checkpoint_path
+                )
+                fusion_logits_cal, fusion_probs = calibrate_fusion_logits(
+                    fusion_logits_array, fusion_temperatures
+                )
+                fusion_probs_raw = expit(fusion_logits_array)
+
+                final_calibrated_probs = probability_dict(fusion_probs, suffix="_cal")
                 
                 # 9. consistency_analysis()
                 consistency_score = InferenceService._consistency_analysis(final_calibrated_probs)
@@ -137,6 +157,11 @@ class InferenceService:
                     "window_end": window["end_time"],
                     "raw_probs": rhythm_analysis_dict["probs"],
                     "calibrated_probs": final_calibrated_probs,
+                    "fusion_logits": fusion_logits_array.tolist(),
+                    "fusion_probs_raw": probability_dict(fusion_probs_raw),
+                    "fusion_logits_cal": fusion_logits_cal.tolist(),
+                    "fusion_calibration_method": fusion_calibration_artifact["method"],
+                    "fusion_calibration_artifact_sha256": fusion_calibration_artifact["_artifact_sha256"],
                     "consistency_score": consistency_score,
                     "morphology_features": morphology_features
                 })
@@ -152,31 +177,46 @@ class InferenceService:
             )
             
             # Update Session Status
-            session_record.status = SessionStatus.REFUSED if is_refused else SessionStatus.COMPLETED
+            target_status = SessionStatus.REFUSED if is_refused else SessionStatus.COMPLETED
+            ProcessingStatusService.transition(session_record, target_status)
+            if not is_refused:
+                from services.alert_service import AlertService
+                AlertService.reconcile_for_session(db, session_record)
             db.commit()
             logger.info(f"[Inference] Pipeline COMPLETED for session: {session_id} (Refused: {is_refused})")
             
         except Exception as e:
             db.rollback()
             logger.error(f"[Inference] Pipeline FAILED for session {session_id}: {e}")
-            session_record.status = SessionStatus.FAILED
+            ProcessingStatusService.transition(session_record, SessionStatus.FAILED)
             db.commit()
 
     @staticmethod
     def _preprocess(signal: np.ndarray, source_fs: int, session_id: str) -> np.ndarray:
         from services.preprocess_service import PreprocessService
-        return PreprocessService.process(signal, source_fs, session_id)
+        processed, audit = PreprocessService.process_with_audit(signal, source_fs, session_id)
+        logger.info(
+            "[Inference] Preprocessing contract PASS: version=%s hash=%s windows=%s",
+            audit["contract_version"],
+            audit["artifact_sha256"],
+            audit["window_count"],
+        )
+        return processed
 
     @staticmethod
     def _create_windows(signal: np.ndarray, session: EcgSession) -> List[Dict[str, Any]]:
-        window_size = 1000  # 10s @ 100Hz target sample rate
-        
-        if len(signal) == 0:
-            signal = np.zeros(window_size)
-            
-        num_windows = len(signal) // window_size
-        if num_windows == 0:
-            num_windows = 1
+        from services.preprocess_service import PreprocessService
+
+        contract, _ = PreprocessService.load_contract()
+        window_size = contract["window_size_samples"]
+        window_seconds = contract["window_size_seconds"]
+        if not isinstance(signal, np.ndarray) or signal.dtype != np.float32:
+            raise ValueError("Window creation requires preprocessed float32 numpy data")
+        if signal.size == 0 or signal.size % window_size != 0:
+            raise ValueError("Preprocessing output must contain complete 1000-sample windows")
+        if not np.isfinite(signal).all():
+            raise ValueError("Preprocessing output must be finite")
+        num_windows = signal.size // window_size
             
         windows = []
         for i in range(num_windows):
@@ -184,14 +224,12 @@ class InferenceService:
             end_idx = start_idx + window_size
             chunk = signal[start_idx:end_idx]
             
-            # Pad if this chunk is too short
-            if len(chunk) < window_size:
-                chunk = np.pad(chunk, (0, window_size - len(chunk)), 'constant')
-                
+            if chunk.shape != (window_size,):
+                raise AssertionError("Window slicing violated preprocessing contract")
             windows.append({
                 "signal": chunk,
-                "start_time": session.start_time + timedelta(seconds=i * 10),
-                "end_time": session.start_time + timedelta(seconds=(i + 1) * 10)
+                "start_time": session.start_time + timedelta(seconds=i * window_seconds),
+                "end_time": session.start_time + timedelta(seconds=(i + 1) * window_seconds)
             })
         return windows
 
@@ -208,43 +246,42 @@ class InferenceService:
     @staticmethod
     def _rhythm_analysis(window_signal: np.ndarray, features: Dict[str, float]) -> Dict[str, Any]:
         from services.model_loader_service import ModelLoaderService
+        from smartheart_hybrid_engine_v1.class_contract import probability_dict
         loader = ModelLoaderService.get_instance()
         logits = loader.predict_logits(window_signal)
         probs = 1.0 / (1.0 + np.exp(-logits))
         return {
             "logits": logits,
-            "probs": {
-                "normal": float(probs[0]),
-                "af": float(probs[1]),
-                "pac": float(probs[2]),
-                "pvc": float(probs[3])
-            }
+            "probs": probability_dict(probs)
         }
 
     @staticmethod
     def _calibration(rhythm_analysis_dict: Dict[str, Any]) -> Dict[str, Any]:
-        calibration_path = "smartheart_hybrid_engine_v1/cnn_lstm/calibration.json"
-        T = 1.084839  # Default fallback
-        if os.path.exists(calibration_path):
-            try:
-                with open(calibration_path, "r") as f:
-                    cal_data = json.load(f)
-                    T = cal_data.get("T", T)
-            except Exception as e:
-                logger.warning(f"[InferenceService] Failed to load calibration.json, using fallback T={T}: {e}")
-        
-        logits = rhythm_analysis_dict["logits"]
-        scaled_logits = logits / T
-        probs_cal = 1.0 / (1.0 + np.exp(-scaled_logits))
+        from smartheart_hybrid_engine_v1.class_contract import probability_dict
+        from smartheart_hybrid_engine_v1.calibration_contract import (
+            calibrate_rhythm_logits,
+            load_rhythm_temperatures,
+        )
+
+        backend_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        calibration_path = os.path.join(
+            backend_root, "smartheart_hybrid_engine_v1", "cnn_lstm", "calibration.json"
+        )
+        rhythm_checkpoint_path = os.path.join(
+            backend_root, "smartheart_hybrid_engine_v1", "cnn_lstm", "weights.pt"
+        )
+        temperatures, artifact = load_rhythm_temperatures(
+            calibration_path, rhythm_checkpoint_path
+        )
+        scaled_logits, probs_cal = calibrate_rhythm_logits(
+            rhythm_analysis_dict["logits"], temperatures
+        )
         
         return {
-            "probs_cal": {
-                "normal_cal": float(probs_cal[0]),
-                "af_cal": float(probs_cal[1]),
-                "pac_cal": float(probs_cal[2]),
-                "pvc_cal": float(probs_cal[3])
-            },
-            "logits_cal": scaled_logits
+            "probs_cal": probability_dict(probs_cal, suffix="_cal"),
+            "logits_cal": scaled_logits,
+            "calibration_method": artifact["method"],
+            "calibration_fit_split": artifact["fit_split"],
         }
 
     @staticmethod
@@ -274,8 +311,8 @@ class InferenceService:
             w_probs_array = np.array([
                 wa["calibrated_probs"]["normal_cal"],
                 wa["calibrated_probs"]["af_cal"],
-                wa["calibrated_probs"]["pac_cal"],
-                wa["calibrated_probs"]["pvc_cal"]
+                wa["calibrated_probs"]["pvc_cal"],
+                wa["calibrated_probs"]["pac_cal"]
             ])
             w_sum = np.sum(w_probs_array)
             w_norm = w_probs_array / w_sum if w_sum > 0 else np.array([0.25, 0.25, 0.25, 0.25])
@@ -306,6 +343,10 @@ class InferenceService:
                 af_prob_cal=wa["calibrated_probs"]["af_cal"],
                 pac_prob_cal=wa["calibrated_probs"]["pac_cal"],
                 pvc_prob_cal=wa["calibrated_probs"]["pvc_cal"],
+                fusion_logits_json=json.dumps(wa["fusion_logits"]),
+                fusion_probs_raw_json=json.dumps(wa["fusion_probs_raw"], sort_keys=True),
+                fusion_calibration_method=wa["fusion_calibration_method"],
+                fusion_calibration_artifact_sha256=wa["fusion_calibration_artifact_sha256"],
                 consistency_score=wa["consistency_score"],
                 entropy_score=win_entropy,
                 confidence_score=w_probs[top_w],
@@ -413,60 +454,36 @@ class InferenceService:
         avg_probs = {
             "normal": np.mean([wa["calibrated_probs"]["normal_cal"] for wa in window_analyses]),
             "af": np.mean([wa["calibrated_probs"]["af_cal"] for wa in window_analyses]),
-            "pac": np.mean([wa["calibrated_probs"]["pac_cal"] for wa in window_analyses]),
-            "pvc": np.mean([wa["calibrated_probs"]["pvc_cal"] for wa in window_analyses])
+            "pvc": np.mean([wa["calibrated_probs"]["pvc_cal"] for wa in window_analyses]),
+            "pac": np.mean([wa["calibrated_probs"]["pac_cal"] for wa in window_analyses])
         }
         
-        probs_array = np.array([avg_probs["normal"], avg_probs["af"], avg_probs["pac"], avg_probs["pvc"]])
+        from smartheart_hybrid_engine_v1.class_contract import ordered_probability_vector
+        probs_array = ordered_probability_vector(avg_probs)
         sum_probs = np.sum(probs_array)
         norm_probs = probs_array / sum_probs if sum_probs > 0 else np.array([0.25, 0.25, 0.25, 0.25])
         entropy = -np.sum(norm_probs * np.log(norm_probs + 1e-9))
         uncertainty = float(entropy / np.log(4)) # Normalized entropy [0, 1]
 
-        # Check for signal quality / flatline (variance of first window signal)
-        # Note: raw signal or preprocessed signal check. We can check the average stability or variance.
         avg_stability = np.mean([wa["morphology_features"]["morphology_stability"] for wa in window_analyses])
         
-        # 10. Run clinical safety refusal rules (Deterministic Safety Gating)
-        refuse_reason = None
-        
-        # Prepare safety audit log (PRIORITY 1)
-        # Note: Thresholds are expressed as Passing Criteria for clinical clarity.
-        safety_audit = {
-            "session_id": session_id,
-            "gate_version": "v1.0.0-clinical-freeze",
-            "flatline": {"threshold": ">= 0.05", "observed": round(float(np.std(raw_signal)), 4), "status": "PASSED"},
-            "mobile_sqi": {"threshold": "> 0.60", "observed": round(float(reliability_score), 2), "status": "PASSED"},
-            "beats_count": {"threshold": ">= 3", "observed": int(all_beats_count), "status": "PASSED"},
-            "stability": {"threshold": "> 0.35", "observed": round(float(avg_stability), 4), "status": "PASSED"},
-            "uncertainty": {"threshold": "< 0.65", "observed": round(float(uncertainty), 4), "status": "PASSED"},
-            "decision": "PASSED"
-        }
+        # Notebook 17 contract: exactly four deterministic refusal gates.
+        # AI uncertainty is retained as an indicator/warning only.
+        from services.safety_gate_service import SafetyGateService, refusal_messages
+        safety_audit = SafetyGateService.evaluate(
+            raw_signal=raw_signal,
+            mobile_sqi=reliability_score,
+            beats_count=all_beats_count,
+            stability=avg_stability,
+            uncertainty=uncertainty,
+        )
+        safety_audit["session_id"] = session_id
+        failed_reasons = refusal_messages(safety_audit)
+        refuse_reason = " | ".join(failed_reasons) if failed_reasons else None
 
-        failed_reasons = []
-        if np.std(raw_signal) < 0.05:
-            failed_reasons.append("Flatline detected. ECG sensor appears to be disconnected.")
-            safety_audit["flatline"]["status"] = "FAILED"
-            safety_audit["decision"] = "REFUSED"
-        if reliability_score < 0.60:
-            failed_reasons.append(f"Mobile SQI check failed (Quality Index: {reliability_score:.2f} < 0.60).")
-            safety_audit["mobile_sqi"]["status"] = "FAILED"
-            safety_audit["decision"] = "REFUSED"
-        if all_beats_count < 3:
-            failed_reasons.append("Insufficient heartbeats detected across the recording.")
-            safety_audit["beats_count"]["status"] = "FAILED"
-            safety_audit["decision"] = "REFUSED"
-        if avg_stability < 0.35:
-            failed_reasons.append("Extremely low signal stability / excessive motion artifacts.")
-            safety_audit["stability"]["status"] = "FAILED"
-            safety_audit["decision"] = "REFUSED"
-        if uncertainty > 0.90:
-            failed_reasons.append("AI model predictions exhibit excessively high uncertainty.")
-            safety_audit["uncertainty"]["status"] = "FAILED"
-            safety_audit["decision"] = "REFUSED"
-
-        if failed_reasons:
-            refuse_reason = " | ".join(failed_reasons)
+        from services.decision_service import DecisionService
+        decision_audit = DecisionService.decide(avg_probs, safety_audit["decision"])
+        logger.info("[DecisionContractAudit] %s", json.dumps(decision_audit))
 
         # Log safety audit in structured JSON format
         logger.info(f"[SafetyGateAudit] {json.dumps(safety_audit)}")
@@ -487,15 +504,16 @@ class InferenceService:
             except Exception as fe:
                 logger.error(f"[SafetyGating] Failed to save failure case artifact: {fe}")
 
-            final_label = PredictionLabel.UNKNOWN
+            final_label = PredictionLabel(decision_audit["stored_primary_label"])
             risk_level = RiskLevel.UNKNOWN
             recommendation = "Signal quality too poor for reliable analysis. Please check sensor placement, dampen the strap with water, and re-record."
             summary = f"Analysis Refused: {refuse_reason}"
             confidence_val = 0.0
         else:
-            # Determine highest probability class
-            sorted_classes = sorted(avg_probs.items(), key=lambda x: x[1], reverse=True)
-            top_class, top_prob = sorted_classes[0]
+            # DecisionService is the sole owner of session-level argmax and
+            # deterministic class-order tie breaking.
+            top_class = decision_audit["display_primary_label"].lower()
+            top_prob = avg_probs[top_class]
             confidence_val = float(top_prob)
             
             # Determine Confidence Category (PRIORITY 3)
@@ -587,6 +605,10 @@ class InferenceService:
                     logger.info("[InferenceService] Overwrote recommendation with Gemini LLM explanation.")
             except Exception as le:
                 logger.error(f"[InferenceService] Failed to obtain LLM explanation (falling back to static template): {le}")
+
+        if safety_audit["warnings"]:
+            warning_text = " | ".join(safety_audit["warnings"])
+            summary = f"{summary} Warning: {warning_text}."
             
         session_result = SessionResult(
             result_id=f"res_{uuid.uuid4().hex[:8]}",
@@ -597,7 +619,16 @@ class InferenceService:
             uncertainty_score=uncertainty,
             recommendation=recommendation,
             risk_level=risk_level,
-            report_summary=summary
+            report_summary=summary,
+            safety_gate_version=safety_audit["gate_version"],
+            safety_decision=safety_audit["decision"],
+            safety_failed_gates_json=json.dumps(safety_audit["failed_gates"]),
+            safety_warnings_json=json.dumps(safety_audit["warnings"], ensure_ascii=False),
+            safety_audit_json=json.dumps(safety_audit, ensure_ascii=False, sort_keys=True),
+            decision_contract_version=decision_audit["contract_version"],
+            decision_mode=decision_audit["decision_mode"],
+            decision_artifact_sha256=decision_audit["artifact_sha256"],
+            secondary_alerts_json=json.dumps(decision_audit["secondary_alerts"]),
         )
         db.add(session_result)
 

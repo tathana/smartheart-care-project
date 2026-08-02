@@ -62,7 +62,8 @@ def visualize_session(session_id: str):
         rhythm_probs = loader.predict(preprocessed)
 
         # Calculate uncertainty
-        probs_array = np.array([rhythm_probs['normal'], rhythm_probs['af'], rhythm_probs['pac'], rhythm_probs['pvc']])
+        from smartheart_hybrid_engine_v1.class_contract import ordered_probability_vector
+        probs_array = ordered_probability_vector(rhythm_probs)
         entropy = -np.sum(probs_array * np.log(probs_array + 1e-9))
         uncertainty = entropy / np.log(4)
 

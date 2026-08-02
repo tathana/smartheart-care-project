@@ -4,3 +4,6 @@ Thumbs.db
 *.zip
 *.rar
 *.7z
+
+# Generated environment-specific deployment evidence
+smart-heart-backend/release-manifests/

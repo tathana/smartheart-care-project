@@ -216,8 +216,9 @@ const SessionDetail = () => {
   );
   if (!data) return <div className="error-state">{isCaregiver ? 'ไม่สามารถโหลดรายงานประเมินผลได้' : 'Failed to load session analysis.'}</div>;
 
-  const { summary, probabilities, pipeline_status, beat_morphology, window_details, status } = data;
-  const isRefused = status === 'refused' || summary?.prediction_label === 'Unknown';
+  const { summary, probabilities, pipeline_status, beat_morphology, status, decision, attention_alert: attentionAlert } = data;
+  const window_details = data.window_details || [];
+  const isRefused = decision?.result_valid === false || status === 'refused' || summary?.prediction_label === 'Unknown';
 
   const activeLateFusion = activeFusionWindowId 
     ? (window_details.find(w => w.window_id === activeFusionWindowId)?.late_fusion || data.late_fusion)
@@ -245,7 +246,7 @@ const SessionDetail = () => {
           <h2>{isCaregiver ? 'รายงานผลการประเมินชีพจรด้วยปัญญาประดิษฐ์' : 'Clinical AI Assessment'}</h2>
           <div className="header-actions">
             <span className="session-id-large">ID: {id}</span>
-            {!isCaregiver && (
+            {!isCaregiver && !isRefused && (
               <ExportButton
                 sessionId={id}
                 summary={summary}
@@ -278,7 +279,7 @@ const SessionDetail = () => {
       )}
 
       {/* ── [Doctor Only] Advanced Toggle for Refused Sessions ── */}
-      {!isCaregiver && isRefused && (
+      {!isCaregiver && isRefused && probabilities && (
         <div className="advanced-toggle-container glass-card" style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.25rem', marginBottom: '1.25rem', border: '1.5px solid var(--accent-blue)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <ShieldAlert style={{ color: '#F59E0B' }} size={24} />
@@ -308,6 +309,19 @@ const SessionDetail = () => {
         </div>
       )}
 
+      {attentionAlert && !isRefused && (
+        <div className="glass-card" style={{ border: '1px solid #F59E0B', background: '#FFFBEB', marginBottom: '1rem', padding: '1rem' }}>
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
+            <AlertTriangle size={24} color="#B45309" />
+            <div>
+              <strong>{attentionAlert.title}</strong>
+              <p style={{ margin: '0.35rem 0' }}>{attentionAlert.message}</p>
+              <small>This is a review notice generated from a valid High-risk safety result. It is not a diagnosis or emergency notification.</small>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Final Assessment Card ── */}
       <div className={`final-assessment-card glass-card risk-${summary.risk_level?.toLowerCase()}`}>
         <div className="assessment-top">
@@ -315,18 +329,26 @@ const SessionDetail = () => {
             {isCaregiver ? 'สรุปผลการประเมินหัวใจโดย AI' : 'FINAL AI ASSESSMENT'}
           </span>
           <span className="assessment-risk">
-            {isCaregiver 
+            {isRefused
+              ? (isCaregiver ? 'ผล AI ไม่พร้อมใช้งาน' : 'AI RESULT REFUSED')
+              : isCaregiver
               ? `ระดับความเสี่ยง: ${translateRisk(summary.risk_level)}` 
               : `${summary.risk_level} Risk`
             }
           </span>
         </div>
         <div className="assessment-main">
-          <h1 className="diagnosis-huge">{translateDiagnosis(summary.prediction_label, isCaregiver)}</h1>
-          <div className="assessment-certainty">
-            <span className="certainty-value">{certaintyValue}%</span>
-            <span className="certainty-label">{isCaregiver ? 'ระดับความน่าเชื่อถือ' : 'AI Certainty'}</span>
-          </div>
+          <h1 className="diagnosis-huge">
+            {isRefused
+              ? (isCaregiver ? 'กรุณาวัดคลื่นหัวใจใหม่' : 'No valid primary label')
+              : translateDiagnosis(summary.display_primary_label || summary.prediction_label, isCaregiver)}
+          </h1>
+          {!isRefused && (
+            <div className="assessment-certainty">
+              <span className="certainty-value">{certaintyValue}%</span>
+              <span className="certainty-label">{isCaregiver ? 'คะแนนของผลหลัก' : 'Primary model score'}</span>
+            </div>
+          )}
         </div>
         <div className="assessment-footer">
           <Info size={18} />
@@ -345,7 +367,7 @@ const SessionDetail = () => {
         windowDetails={window_details}
         focusSampleIndex={focusSampleIndex}
         sessionInfo={{
-          status: translateDiagnosis(summary?.prediction_label || status, isCaregiver),
+          status: isRefused ? 'AI result unavailable' : translateDiagnosis(summary?.display_primary_label || summary?.prediction_label || status, isCaregiver),
           heartRate: window_details?.length > 0 ? (window_details.reduce((acc, w) => acc + (w.rr_feature?.hr_avg || 0), 0) / window_details.length) : null,
           signalQuality: formatSignalQuality(pipeline_status?.signal_quality, isCaregiver),
           reliability: summary?.confidence_score
@@ -358,7 +380,7 @@ const SessionDetail = () => {
       )}
 
       {/* ── Caregiver Daily Care & Guidance Panel (Caregiver Only) ── */}
-      {isCaregiver && renderCaregiverCoachingPanel(summary?.prediction_label || status, data.patient_name)}
+      {isCaregiver && !isRefused && renderCaregiverCoachingPanel(summary?.display_primary_label || summary?.prediction_label || status, data.patient_name)}
 
       {/* ── Pipeline Observability (Doctor Only) ── */}
       {!isCaregiver && (

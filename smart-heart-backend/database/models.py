@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Float, DateTime, Date, ForeignKey, Text
+from sqlalchemy import Column, String, Integer, Float, DateTime, Date, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from .base import Base
@@ -34,7 +34,7 @@ class User(Base):
     devices = relationship("Device", back_populates="user")
     sessions = relationship("EcgSession", back_populates="user")
     health_notes = relationship("HealthNote", back_populates="user")
-    alerts = relationship("Alert", back_populates="user")
+    alerts = relationship("Alert", foreign_keys='Alert.user_id', back_populates="user")
     permissions_owned = relationship("AccessPermission", foreign_keys='AccessPermission.owner_user_id', back_populates="owner")
     permissions_viewed = relationship("AccessPermission", foreign_keys='AccessPermission.viewer_user_id', back_populates="viewer")
 
@@ -70,6 +70,10 @@ class EcgSession(Base):
     signal_quality = Column(String(50))
     reliability_score = Column(Float)
     status = Column(String(50), default='uploaded')
+    status_message = Column(Text)
+    status_updated_at = Column(DateTime(timezone=True), server_default=func.now())
+    processing_started_at = Column(DateTime(timezone=True))
+    processing_finished_at = Column(DateTime(timezone=True))
 
     user = relationship("User", back_populates="sessions")
     device = relationship("Device", back_populates="sessions")
@@ -96,14 +100,25 @@ class HealthNote(Base):
 
 class Alert(Base):
     __tablename__ = 'alerts'
+    __table_args__ = (UniqueConstraint('alert_key', name='uq_alerts_alert_key'),)
     alert_id = Column(String(50), primary_key=True)
     user_id = Column(String(50), ForeignKey('users.user_id', ondelete='CASCADE'))
     session_id = Column(String(50), ForeignKey('ecg_sessions.session_id', ondelete='CASCADE'))
     alert_type = Column(String(100))
+    alert_key = Column(String(255), nullable=False)
+    severity = Column(String(50), nullable=False, default='attention')
+    title = Column(String(255), nullable=False)
+    message = Column(Text, nullable=False)
+    status = Column(String(50), nullable=False, default='open')
+    source = Column(String(100), nullable=False, default='clinical_safety_gate')
+    contract_version = Column(String(100), nullable=False)
+    contract_artifact_sha256 = Column(String(64), nullable=False)
     alert_time = Column(DateTime(timezone=True), server_default=func.now())
+    acknowledged_at = Column(DateTime(timezone=True))
+    acknowledged_by_user_id = Column(String(50), ForeignKey('users.user_id', ondelete='SET NULL'))
 
     session = relationship("EcgSession", back_populates="alerts")
-    user = relationship("User", back_populates="alerts")
+    user = relationship("User", foreign_keys=[user_id], back_populates="alerts")
 
 class EcgRawReference(Base):
     __tablename__ = 'ecg_raw_references'
@@ -126,6 +141,15 @@ class SessionResult(Base):
     recommendation = Column(Text)
     risk_level = Column(String(50))
     report_summary = Column(Text)
+    safety_gate_version = Column(String(100))
+    safety_decision = Column(String(20))
+    safety_failed_gates_json = Column(Text)
+    safety_warnings_json = Column(Text)
+    safety_audit_json = Column(Text)
+    decision_contract_version = Column(String(100))
+    decision_mode = Column(String(100))
+    decision_artifact_sha256 = Column(String(64))
+    secondary_alerts_json = Column(Text)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     session = relationship("EcgSession", back_populates="session_result")
@@ -182,6 +206,10 @@ class AiAnalysis(Base):
     af_prob_cal = Column(Float)
     pac_prob_cal = Column(Float)
     pvc_prob_cal = Column(Float)
+    fusion_logits_json = Column(Text)
+    fusion_probs_raw_json = Column(Text)
+    fusion_calibration_method = Column(String(100))
+    fusion_calibration_artifact_sha256 = Column(String(64))
     consistency_score = Column(Float)
     entropy_score = Column(Float)
     confidence_score = Column(Float)

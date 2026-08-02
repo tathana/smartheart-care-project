@@ -1,0 +1,120 @@
+{
+  "api_schema": {
+    "analysis_has_decision": true,
+    "decision_fields": [
+      "artifact_sha256",
+      "contract_version",
+      "decision_mode",
+      "display_primary_label",
+      "multi_label_decision_enabled",
+      "probabilities_visibility",
+      "probability_source",
+      "raw_ecg_available_to_authorized_viewers",
+      "result_valid",
+      "secondary_alerts",
+      "secondary_probability_thresholds_enabled"
+    ],
+    "probabilities_nullable": true,
+    "summary_has_display_primary_label": true,
+    "summary_has_result_valid": true
+  },
+  "database_audit_fields": [
+    "decision_contract_version",
+    "decision_mode",
+    "decision_artifact_sha256",
+    "secondary_alerts_json"
+  ],
+  "decision_contract": {
+    "artifact_sha256": "d60deb3fa849f1e0da96758abdc6218413fa2d57e7df58f3ec62088946942cb2",
+    "class_order": [
+      "Normal",
+      "AF",
+      "PVC",
+      "PAC"
+    ],
+    "contract_version": "smartheart-decision-v1.0.0",
+    "decision_mode": "single_primary_argmax_with_probability_indicators",
+    "multi_label_decision_enabled": false,
+    "probability_source": "session_mean_post_fusion_calibrated_probabilities",
+    "secondary_alerts_enabled": false,
+    "secondary_probability_thresholds": null
+  },
+  "examples": {
+    "input_probabilities": {
+      "af": 0.71,
+      "normal": 0.82,
+      "pac": 0.15,
+      "pvc": 0.08
+    },
+    "passed": {
+      "artifact_sha256": "d60deb3fa849f1e0da96758abdc6218413fa2d57e7df58f3ec62088946942cb2",
+      "calculated_primary_label": "Normal",
+      "contract_version": "smartheart-decision-v1.0.0",
+      "decision_mode": "single_primary_argmax_with_probability_indicators",
+      "display_primary_label": "Normal",
+      "multi_label_decision_enabled": false,
+      "probabilities_visibility": "authorized_viewers",
+      "probability_source": "session_mean_post_fusion_calibrated_probabilities",
+      "raw_ecg_available_to_authorized_viewers": true,
+      "result_valid": true,
+      "secondary_alerts": [],
+      "secondary_probability_thresholds_enabled": false,
+      "stored_primary_label": "Normal"
+    },
+    "refused": {
+      "artifact_sha256": "d60deb3fa849f1e0da96758abdc6218413fa2d57e7df58f3ec62088946942cb2",
+      "calculated_primary_label": "Normal",
+      "contract_version": "smartheart-decision-v1.0.0",
+      "decision_mode": "single_primary_argmax_with_probability_indicators",
+      "display_primary_label": null,
+      "multi_label_decision_enabled": false,
+      "probabilities_visibility": "doctor_audit_only",
+      "probability_source": "session_mean_post_fusion_calibrated_probabilities",
+      "raw_ecg_available_to_authorized_viewers": true,
+      "result_valid": false,
+      "secondary_alerts": [],
+      "secondary_probability_thresholds_enabled": false,
+      "stored_primary_label": "Unknown"
+    },
+    "tie_break_all_equal": {
+      "artifact_sha256": "d60deb3fa849f1e0da96758abdc6218413fa2d57e7df58f3ec62088946942cb2",
+      "calculated_primary_label": "Normal",
+      "contract_version": "smartheart-decision-v1.0.0",
+      "decision_mode": "single_primary_argmax_with_probability_indicators",
+      "display_primary_label": "Normal",
+      "multi_label_decision_enabled": false,
+      "probabilities_visibility": "authorized_viewers",
+      "probability_source": "session_mean_post_fusion_calibrated_probabilities",
+      "raw_ecg_available_to_authorized_viewers": true,
+      "result_valid": true,
+      "secondary_alerts": [],
+      "secondary_probability_thresholds_enabled": false,
+      "stored_primary_label": "Normal"
+    }
+  },
+  "execution_scope": "local engineering contract; no threshold fitting or clinical validation",
+  "gcp_touched": false,
+  "migration": "migrations/20260802_add_decision_contract_audit.sql",
+  "report_version": "round8-decision-regression-v1",
+  "unchanged_ai_artifact_sha256": {
+    "fusion_calibration": "06ad8c5aba677b20dcf35617fa15a7c6d55b5b652ed3dce22177d9d665017513",
+    "fusion_checkpoint": "1fb51a70c17f2182e209043095f6981298bd949911f9737eefa32f4373c1a811",
+    "morphology_checkpoint": "5f0256ef0877cbeea5fa8238347aa0a00be40447499caa6dcf10b21544ff8b81",
+    "preprocessing": "7d4748a61da52bd7303033fa2b263c58f096e9962c0ac8e16bd0d2ce9c71504f",
+    "rhythm_calibration": "576189057e790dea12412913c63ab37908fdc642da88290ebb8f4a7e70a62aac",
+    "rhythm_checkpoint": "9b8205335481e79e5ae3e2a15244276f9a75b261dc5f14a3d9d00da6e26d131e",
+    "safety_gate": "bed0bf0423d5f98fd129609de051814efcf2f6bc9c68efe088110212f602566c"
+  },
+  "viewer_contract": {
+    "PASSED": {
+      "caregiver": "primary_and_probabilities",
+      "doctor": "primary_and_probabilities",
+      "patient": "primary_and_probabilities"
+    },
+    "REFUSED": {
+      "caregiver": "raw_ecg_and_safety_only",
+      "doctor": "raw_ecg_safety_and_invalid_ai_audit",
+      "patient": "raw_ecg_and_safety_only"
+    }
+  }
+}

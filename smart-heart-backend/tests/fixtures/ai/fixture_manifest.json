@@ -1,0 +1,64 @@
+{
+  "version": "round0-v1",
+  "purpose": "Backend integration regression only; not model performance or clinical validation",
+  "class_order": ["Normal", "AF", "PVC", "PAC"],
+  "research_root_hint": "D:/Capstone Project/SmartHeart_Probabilistic_AI",
+  "research_fixtures": [
+    {
+      "fixture_id": "svdb_normal_842_00217600",
+      "expected_labels": ["Normal"],
+      "source": "svdb",
+      "record_id": "842",
+      "window_id": "842_00217600",
+      "start_sample_100hz": 170000,
+      "duration_seconds": 10,
+      "original_fs": 128,
+      "split": "test",
+      "quality_score": 1.0
+    },
+    {
+      "fixture_id": "af2017_af_A07498_00000000",
+      "expected_labels": ["AF"],
+      "source": "af2017",
+      "record_id": "A07498",
+      "window_id": "A07498_00000000",
+      "start_sample_100hz": 0,
+      "duration_seconds": 10,
+      "original_fs": 300,
+      "split": "test",
+      "quality_score": 1.0,
+      "note": "Use raw ECG and runtime R-peak detection; do not use precomputed AF2017 morphology CSV as reference"
+    },
+    {
+      "fixture_id": "mitdb_pvc_223_00208800",
+      "expected_labels": ["PVC"],
+      "source": "mitdb",
+      "record_id": "223",
+      "window_id": "223_00208800",
+      "start_sample_100hz": 58000,
+      "duration_seconds": 10,
+      "original_fs": 360,
+      "split": "test",
+      "quality_score": 1.0
+    },
+    {
+      "fixture_id": "mitdb_pac_232_00244800",
+      "expected_labels": ["PAC"],
+      "source": "mitdb",
+      "record_id": "232",
+      "window_id": "232_00244800",
+      "start_sample_100hz": 68000,
+      "duration_seconds": 10,
+      "original_fs": 360,
+      "split": "test",
+      "quality_score": 1.0
+    }
+  ],
+  "synthetic_fixtures": [
+    {"fixture_id": "synthetic_clean", "kind": "clean", "seed": 20260802, "source_fs": 125, "quality_score": 0.95},
+    {"fixture_id": "synthetic_flatline", "kind": "flatline", "seed": 20260802, "source_fs": 125, "quality_score": 0.95},
+    {"fixture_id": "synthetic_severe_noise", "kind": "severe_noise", "seed": 20260802, "source_fs": 125, "quality_score": 0.25},
+    {"fixture_id": "synthetic_low_sqi", "kind": "clean", "seed": 20260803, "source_fs": 125, "quality_score": 0.40},
+    {"fixture_id": "synthetic_insufficient_beats", "kind": "insufficient_beats", "seed": 20260802, "source_fs": 125, "quality_score": 0.95}
+  ]
+}

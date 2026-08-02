@@ -21,12 +21,20 @@ class ModelLoaderService:
         self.config = None
         self.is_loaded = False
         
-        # We freeze the preprocessing expectations to ensure distribution consistency
+        # One versioned source of truth is shared by preprocessing and tensor validation.
+        from services.preprocess_service import PreprocessService
+        preprocessing_config, preprocessing_hash = PreprocessService.load_contract()
         self.preprocessing_contract = {
-            "sampling_rate": 100,
-            "window_size": 1000,
-            "normalization": "zscore",
-            "bandpass": {"low": 0.5, "high": 40.0}
+            "version": preprocessing_config["contract_version"],
+            "artifact_sha256": preprocessing_hash,
+            "sampling_rate": preprocessing_config["target_sampling_rate_hz"],
+            "window_size": preprocessing_config["window_size_samples"],
+            "normalization": preprocessing_config["normalization"]["method"],
+            "normalization_scope": preprocessing_config["normalization"]["scope"],
+            "bandpass": {
+                "low": preprocessing_config["bandpass"]["low_hz"],
+                "high": preprocessing_config["bandpass"]["high_hz"],
+            },
         }
         
     @classmethod
@@ -41,6 +49,21 @@ class ModelLoaderService:
         Loads both CNN-LSTM (rhythm) and FusionMLP models.
         """
         logger.info("[ModelLoader] Initializing AI Brain (Rhythm + Fusion)...")
+
+        # A checkpoint can load successfully even when callers interpret PVC/PAC
+        # in the wrong positions. Validate that semantic contract before loading.
+        from smartheart_hybrid_engine_v1.class_contract import (
+            validate_fusion_checkpoint_manifest,
+            validate_fusion_feature_schema,
+        )
+        fusion_schema_path = os.path.join(os.path.dirname(fusion_weights_path), "feature_schema.json")
+        validate_fusion_feature_schema(fusion_schema_path)
+        fusion_manifest = validate_fusion_checkpoint_manifest(fusion_weights_path)
+        logger.info(
+            "[ModelLoader] Fusion provenance PASS: %s (%s)",
+            fusion_manifest["active_checkpoint"]["source_experiment"],
+            fusion_manifest["active_checkpoint"]["sha256"],
+        )
         
         # Load Config
         if os.path.exists(config_path):
@@ -95,7 +118,29 @@ class ModelLoaderService:
         else:
             logger.error(f"[ModelLoader] Fusion weights file not found at {fusion_weights_path}")
             raise FileNotFoundError(f"Fusion weights file not found at {fusion_weights_path}")
-            
+
+        # Validate both calibration artifacts against the exact checkpoints at
+        # startup so a bad deployment fails before accepting inference work.
+        from smartheart_hybrid_engine_v1.calibration_contract import (
+            load_fusion_temperatures,
+            load_rhythm_temperatures,
+        )
+        rhythm_calibration_path = os.path.join(os.path.dirname(weights_path), "calibration.json")
+        fusion_calibration_path = os.path.join(
+            os.path.dirname(fusion_weights_path), "fusion_calibration.json"
+        )
+        _, rhythm_calibration = load_rhythm_temperatures(
+            rhythm_calibration_path, weights_path
+        )
+        _, fusion_calibration = load_fusion_temperatures(
+            fusion_calibration_path, fusion_weights_path
+        )
+        logger.info(
+            "[ModelLoader] Calibration provenance PASS: rhythm=%s, fusion=%s",
+            rhythm_calibration["method"],
+            fusion_calibration["method"],
+        )
+
         self.is_loaded = True
         logger.info("[ModelLoader] AI Brain (Rhythm + Fusion) fully operational.")
 
@@ -114,11 +159,17 @@ class ModelLoaderService:
             
         if not np.issubdtype(window_signal.dtype, np.floating):
             raise ValueError(f"Dtype mismatch! Expected float, got {window_signal.dtype}")
+        if window_signal.dtype != np.float32:
+            raise ValueError(f"Dtype mismatch! Expected float32, got {window_signal.dtype}")
+        if not np.isfinite(window_signal).all():
+            raise ValueError("Tensor contract requires finite window values")
             
         mean_val = np.mean(window_signal)
         std_val = np.std(window_signal)
-        if abs(mean_val) > 0.5 or std_val > 5.0:
-            logger.warning(f"[ModelLoader] Normalization alert! Mean: {mean_val:.2f}, Std: {std_val:.2f}")
+        if abs(mean_val) > 1e-5:
+            raise ValueError(f"Per-window Z-score mean mismatch: {mean_val}")
+        if not (np.isclose(std_val, 1.0, atol=1e-5) or np.isclose(std_val, 0.0)):
+            raise ValueError(f"Per-window Z-score std mismatch: {std_val}")
             
         tensor = torch.tensor(window_signal, dtype=torch.float32)
         tensor = tensor.unsqueeze(0).unsqueeze(0) # (1, 1, 1000)
@@ -148,7 +199,7 @@ class ModelLoaderService:
         """
         if not self.is_loaded:
             logger.warning("[ModelLoader] Model not fully loaded. Returning fake prob.")
-            return {"normal": 0.91, "af": 0.02, "pac": 0.05, "pvc": 0.02}
+            return {"normal": 0.91, "af": 0.02, "pvc": 0.05, "pac": 0.02}
             
         logits = self.predict_logits(window_signal)
         
@@ -158,11 +209,12 @@ class ModelLoaderService:
         if np.isnan(probs).any():
             raise ValueError("Probability Sanity FAILED: NaN detected in probabilities!")
             
-        logger.info(f"[ModelLoader] STEP D3.3 Sanity PASS (Sigmoid). Raw output: [Normal: {probs[0]:.2f}, AF: {probs[1]:.2f}, PAC: {probs[2]:.2f}, PVC: {probs[3]:.2f}]")
-        
-        return {
-            "normal": float(probs[0]),
-            "af": float(probs[1]),
-            "pac": float(probs[2]),
-            "pvc": float(probs[3])
-        }
+        from smartheart_hybrid_engine_v1.class_contract import CLASS_LABELS, probability_dict
+
+        mapped = probability_dict(probs)
+        formatted = ", ".join(
+            f"{label}: {mapped[key]:.2f}"
+            for label, key in zip(CLASS_LABELS, ("normal", "af", "pvc", "pac"))
+        )
+        logger.info(f"[ModelLoader] STEP D3.3 Sanity PASS (Sigmoid). Raw output: [{formatted}]")
+        return mapped

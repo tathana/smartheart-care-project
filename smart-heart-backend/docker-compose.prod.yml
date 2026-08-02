@@ -1,22 +1,20 @@
-version: '3.8'
-
 services:
   # ─────────────────────────────────────────
   # DATABASE: TimescaleDB (PostgreSQL 15)
   # ─────────────────────────────────────────
   db:
-    image: timescale/timescaledb:latest-pg15
+    image: ${TIMESCALE_IMAGE:?TIMESCALE_IMAGE must be pinned to an exact tested tag or digest}
     container_name: smartheart_db_prod
     restart: always
     environment:
-      POSTGRES_USER: myuser
-      POSTGRES_PASSWORD: mysecurepassword  # <-- รบกวนคุณหมอเปลี่ยนเป็นรหัสผ่านที่ปลอดภัยเมื่อขึ้น Cloud จริง
-      POSTGRES_DB: smartheart_db
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
     volumes:
       - db_data_prod:/var/lib/postgresql/data
       - ./schema.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U myuser -d smartheart_db"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -27,13 +25,14 @@ services:
   # API: SmartHeart FastAPI Backend & AI
   # ─────────────────────────────────────────
   api:
+    image: ${SMARTHEART_API_IMAGE:?SMARTHEART_API_IMAGE must identify this release}
     build: .
     container_name: smartheart_api_prod
     restart: always
     environment:
-      DATABASE_URL: postgresql://myuser:mysecurepassword@db:5432/smartheart_db
-      ENABLE_LLM_EXPLANATION: ${ENABLE_LLM_EXPLANATION:-true}
-      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:?POSTGRES_DB is required}
+      ENABLE_LLM_EXPLANATION: ${ENABLE_LLM_EXPLANATION:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes:
       - ./storage:/app/storage
       - ./artifacts:/app/artifacts
@@ -51,7 +50,7 @@ services:
   # GATEWAY & WEB: Nginx Reverse Proxy
   # ─────────────────────────────────────────
   nginx:
-    image: nginx:alpine
+    image: ${NGINX_IMAGE:?NGINX_IMAGE must be pinned to an exact tested tag or digest}
     container_name: smartheart_nginx
     restart: always
     ports:

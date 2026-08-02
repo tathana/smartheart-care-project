@@ -17,8 +17,8 @@ class RiskLevel(str, Enum):
 class PredictionLabel(str, Enum):
     NORMAL = "Normal"
     AF = "AF"
-    PAC = "PAC"
     PVC = "PVC"
+    PAC = "PAC"
     UNKNOWN = "Unknown"
 
 class BaseResponse(BaseModel):

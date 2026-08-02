@@ -1,6 +1,71 @@
 {
-    "sampling_rate": 100,
-    "window_size_seconds": 10,
-    "window_size_samples": 1000,
-    "overlap_seconds": 0
+  "contract_version": "smartheart-preprocessing-v1.0.0",
+  "scope": "production engineering input contract; not a clinical performance claim",
+  "source_alignment": {
+    "system_design": "0.5-40 Hz bandpass, 100 Hz, 10-second window, per-window Z-score",
+    "training_dataset_difference": "ECGDataset uses linear interpolation and per-window Z-score without calling a bandpass filter",
+    "intentional_backend_choice": "retain the deployed polyphase resampler and first-order 0.5-40 Hz bandpass; no retraining or parameter tuning in Round 7"
+  },
+  "pipeline_order": [
+    "sanitize_non_finite",
+    "polyphase_resample",
+    "bandpass_filter_once",
+    "split_non_overlapping_windows",
+    "right_zero_pad_partial_window",
+    "clip_outliers_per_window",
+    "zscore_per_window",
+    "cast_float32"
+  ],
+  "target_sampling_rate_hz": 100,
+  "window_size_seconds": 10,
+  "window_size_samples": 1000,
+  "overlap_samples": 0,
+  "include_partial_final_window": true,
+  "minimum_output_windows": 1,
+  "non_finite_policy": "linear_interpolation_with_edge_fill; all_non_finite_becomes_zero",
+  "resampling": {
+    "method": "scipy.signal.resample_poly"
+  },
+  "bandpass": {
+    "enabled": true,
+    "low_hz": 0.5,
+    "high_hz": 40.0,
+    "filter_type": "butterworth",
+    "order": 1,
+    "phase": "zero_phase_filtfilt",
+    "application_count": 1,
+    "short_signal_policy": "edge_pad_for_filter_then_trim"
+  },
+  "outlier_clipping": {
+    "enabled": true,
+    "scope": "per_window_before_normalization",
+    "lower": "mean_minus_5_std",
+    "upper": "mean_plus_5_std",
+    "std_deviations": 5.0
+  },
+  "normalization": {
+    "method": "zscore",
+    "scope": "per_window",
+    "epsilon": 1e-8,
+    "zero_variance_output": "zeros"
+  },
+  "padding": {
+    "side": "right",
+    "mode": "constant",
+    "value_before_normalization": 0.0
+  },
+  "output": {
+    "numpy_dtype": "float32",
+    "window_shape": [1000],
+    "model_tensor_shape": [1, 1, 1000],
+    "finite_required": true
+  },
+  "prohibited": [
+    "session_level_zscore",
+    "drop_partial_final_window",
+    "duplicate_filtering",
+    "duplicate_resampling",
+    "duplicate_normalization",
+    "parameter_tuning_from_regression_labels"
+  ]
 }

@@ -1,0 +1,111 @@
+{
+  "artifact_sha256": {
+    "consumer_contract": "036cd2a72d63a98c75ddbe4722f2e11eba3eef8826ce6f1f608296bb44d4d1e1",
+    "fusion_calibration": "06ad8c5aba677b20dcf35617fa15a7c6d55b5b652ed3dce22177d9d665017513",
+    "fusion_checkpoint": "1fb51a70c17f2182e209043095f6981298bd949911f9737eefa32f4373c1a811",
+    "fusion_checkpoint_manifest": "c95e637db19d2a8f2d83de15be2d242479d9153e2ef0ea21a1977d5e722ca040",
+    "fusion_feature_schema": "40afe1d362d9d007a1dfedc4ac305fbf0e2073bfb4c82a310e7e740d405908a0",
+    "morphology_checkpoint": "5f0256ef0877cbeea5fa8238347aa0a00be40447499caa6dcf10b21544ff8b81",
+    "morphology_thresholds": "39a382b1c3937ea730d858264f9ff3d0c669f5629d9b96abe1f395995fa8f913",
+    "rhythm_calibration": "576189057e790dea12412913c63ab37908fdc642da88290ebb8f4a7e70a62aac",
+    "rhythm_checkpoint": "9b8205335481e79e5ae3e2a15244276f9a75b261dc5f14a3d9d00da6e26d131e",
+    "safety_gate": "bed0bf0423d5f98fd129609de051814efcf2f6bc9c68efe088110212f602566c"
+  },
+  "contract_version": "round6-e2e-v1",
+  "execution_scope": "local SQLite + temporary storage + actual FastAPI routes/services/models",
+  "external_services": "disabled",
+  "gcp_touched": false,
+  "reproducibility": {
+    "float_decimal_places": 8,
+    "identical_within_contract_precision": true,
+    "runs": 2
+  },
+  "result": {
+    "analysis_api": {
+      "http_status": 200,
+      "late_fusion_dimensions": {
+        "morphology": 16,
+        "rhythm": 4
+      },
+      "model_version": "hybrid_v1",
+      "pipeline_status": {
+        "beat_detection": "Stable",
+        "failed_safety_gates": [],
+        "morphology_consistency": "High",
+        "safety_gate": "Passed",
+        "safety_gate_version": "phase2g-notebook17-v1.0.0",
+        "safety_warnings": [],
+        "signal_quality": "Excellent"
+      },
+      "probabilities": {
+        "calibrated": {
+          "af_prob_cal": 0.00115037,
+          "normal_prob_cal": 0.99893873,
+          "pac_prob_cal": 0.02569539,
+          "pvc_prob_cal": 0.01033191
+        },
+        "raw": {
+          "af_prob": 0.0120449,
+          "normal_prob": 0.97474778,
+          "pac_prob": 0.08574688,
+          "pvc_prob": 0.06811488
+        }
+      },
+      "status": "completed",
+      "summary": {
+        "confidence_score": 0.99893873,
+        "consistency_score": 0.86985733,
+        "prediction_label": "Normal",
+        "reasoning_message": "Hybrid AI analyzed 1 windows. Normal sinus rhythm detected with 99.9% confidence (Very High).",
+        "recommendation": "Heart rhythm appears normal. Continue regular wellness checkups.",
+        "risk_level": "Low",
+        "uncertainty_score": 0.13014267,
+        "warnings": []
+      },
+      "window_count": 1
+    },
+    "beats_api": {
+      "all_have_morphology": true,
+      "beat_count": 12,
+      "http_status": 200
+    },
+    "consumer_contract": {
+      "app_dashboard_required_paths": "PASS",
+      "version": "round6-v1"
+    },
+    "database": {
+      "ai_analysis_count": 1,
+      "beat_analysis_count": 12,
+      "beat_count": 12,
+      "fusion_audit_complete": true,
+      "morphology_feature_count": 1,
+      "raw_checksum": "a6d86022a863379a52458b61ae82952fa48f64ca1f92324bdce8871ac4f36a17",
+      "raw_reference_count": 1,
+      "safety_audit_complete": true,
+      "session_result_count": 1,
+      "session_status": "completed",
+      "window_count": 1
+    },
+    "safety": {
+      "decision": "PASSED",
+      "failed_gates": [],
+      "gate_version": "phase2g-notebook17-v1.0.0",
+      "uncertainty_is_refusal_gate": false,
+      "warnings": []
+    },
+    "signal_api": {
+      "http_status": 200,
+      "original_sample_count": 1250,
+      "r_peak_count": 12,
+      "sample_count": 1250,
+      "signal_finite": true,
+      "source_fs": 125,
+      "window_boundary_count": 1
+    },
+    "upload": {
+      "http_status": 201,
+      "message": "Session uploaded successfully. Processing queued.",
+      "status": "success"
+    }
+  }
+}

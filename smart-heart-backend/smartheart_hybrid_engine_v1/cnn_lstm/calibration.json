@@ -1,4 +1,21 @@
 {
-    "T": 1.084839,
-    "scaling_method": "temperature_scaling"
+  "artifact_version": "2.0",
+  "method": "per_class_temperature_scaling",
+  "fit_split": "validation",
+  "class_order": ["Normal", "AF", "PVC", "PAC"],
+  "temperatures": {
+    "Normal": 0.6905071139335632,
+    "AF": 0.7867396473884583,
+    "PVC": 0.8228640556335449,
+    "PAC": 0.8521382212638855
+  },
+  "source_rhythm_checkpoint_sha256": "9b8205335481e79e5ae3e2a15244276f9a75b261dc5f14a3d9d00da6e26d131e",
+  "source_experiment": "phase2d_corrected_holdout_fusion",
+  "source_notebook": "notebooks/02_phase2_hybrid/14_corrected_fusion_evaluation.ipynb",
+  "source_metrics": "experiments/phase2d_corrected/metrics/final_test_metrics.json",
+  "replaces": {
+    "method": "scalar_temperature_scaling",
+    "temperature": 1.084839,
+    "sha256": "c4110018ae8edcf2c68abe18aef56a8914e61c0da29981836cc098f455f4cb88"
+  }
 }

@@ -63,4 +63,6 @@ class PatientListItem(BaseModel):
     total_sessions: int
     last_session_time: Optional[datetime] = None
     last_session_status: Optional[str] = None
+    last_session_ai_label: Optional[str] = None
+    last_session_requires_attention: bool = False
     last_session_hr: Optional[float] = None

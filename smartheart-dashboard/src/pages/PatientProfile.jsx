@@ -272,7 +272,7 @@ export default function PatientProfile() {
   const filteredSessions = sessions
     .filter((s) => {
       if (filter === 'All') return true;
-      const st = (s.status || '').toLowerCase();
+      const st = (s.ai_label || s.status || '').toLowerCase();
       if (filter === 'Normal') return st === 'normal' || st === 'completed';
       if (filter === 'Abnormal') return st === 'af' || st === 'pac' || st === 'pvc' || st === 'abnormal';
       if (filter === 'Refused') return st === 'refused';
@@ -378,7 +378,7 @@ export default function PatientProfile() {
       </div>
 
       {/* Daily Care Coaching Card (Caregiver Only) */}
-      {isCaregiver && renderCaregiverCoaching(patient?.last_session_status, patient?.full_name)}
+      {isCaregiver && renderCaregiverCoaching(patient?.last_session_ai_label || patient?.last_session_status, patient?.full_name)}
 
       {/* Stats Bar */}
       <div className="stats-bar">
@@ -504,9 +504,12 @@ export default function PatientProfile() {
                   <span className="session-id-label">{isCaregiver ? 'การตรวจครั้งที่' : 'Session'}</span>
                   <span className="session-id-value">#{shortId(session.session_id)}</span>
                 </div>
-                <span className={`status-badge ${statusBadgeClass(session.status)}`}>
-                  {formatStatus(session.status, isCaregiver)}
+                <span className={`status-badge ${statusBadgeClass(session.ai_label || session.status)}`}>
+                  {formatStatus(session.ai_label || session.status, isCaregiver)}
                 </span>
+                {session.requires_attention && (
+                  <span className="status-badge badge-warning">Requires attention</span>
+                )}
               </div>
               <div className="session-hr-row">
                 <Heart size={16} className="session-hr-icon" />
@@ -516,7 +519,11 @@ export default function PatientProfile() {
                 </span>
               </div>
 
-              {renderMiniECGStrip(session.status, session.avg_heart_rate)}
+              {renderMiniECGStrip(session.ai_label || session.status, session.avg_heart_rate)}
+
+              {(session.status === 'processing' || session.status === 'uploaded' || session.status === 'failed') && (
+                <p className="session-status-message">{session.status_message || 'Status update unavailable.'}</p>
+              )}
 
               <div className="session-card-footer">
                 <div className="session-signal">

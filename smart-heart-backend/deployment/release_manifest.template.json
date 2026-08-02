@@ -1,0 +1,27 @@
+{
+  "release_id": "REPLACE_AFTER_CLEAN_COMMIT",
+  "source_commit": "REPLACE_AFTER_CLEAN_COMMIT",
+  "previous_commit": "81018e9a46d093d976b212e9c6e133ff7a335f21",
+  "branch": "codex/ai-alignment",
+  "deployment_status": "candidate_not_deployed",
+  "class_order": ["Normal", "AF", "PVC", "PAC"],
+  "required_migrations": [
+    "20260802_add_fusion_calibration_audit.sql",
+    "20260802_add_safety_gate_audit.sql",
+    "20260802_add_decision_contract_audit.sql",
+    "20260802_add_alert_processing_contract.sql"
+  ],
+  "artifact_contracts": {
+    "decision": "smartheart-decision-v1.0.0",
+    "preprocessing": "smartheart-preprocessing-v1.0.0",
+    "safety_gate": "smartheart-safety-v1.0.0",
+    "alert_processing": "smartheart-alert-processing-v1.0.0"
+  },
+  "verification": {
+    "backend_tests": "103 passed",
+    "python_compile": "passed",
+    "dashboard_build": "passed",
+    "flutter_analyze": "no issues found"
+  },
+  "notes": "Generate the final manifest with new_release_manifest.ps1 after committing a clean release candidate."
+}

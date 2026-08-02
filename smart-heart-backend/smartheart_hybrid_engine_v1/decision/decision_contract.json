@@ -1,0 +1,44 @@
+{
+  "contract_version": "smartheart-decision-v1.0.0",
+  "decision_mode": "single_primary_argmax_with_probability_indicators",
+  "class_order": ["Normal", "AF", "PVC", "PAC"],
+  "probability_source": "session_mean_post_fusion_calibrated_probabilities",
+  "primary_label_rule": "argmax_with_class_order_tie_break",
+  "secondary_alerts_enabled": false,
+  "secondary_probability_thresholds": null,
+  "multi_label_decision_enabled": false,
+  "safety_contract": {
+    "PASSED": {
+      "result_valid": true,
+      "display_primary_label": true,
+      "probability_visibility": "authorized_viewers"
+    },
+    "REFUSED": {
+      "result_valid": false,
+      "display_primary_label": false,
+      "probability_visibility": "doctor_audit_only",
+      "raw_ecg_visibility": "authorized_viewers",
+      "stored_primary_label": "Unknown",
+      "stored_risk_level": "Unknown"
+    }
+  },
+  "terminology": {
+    "allowed": [
+      "primary label by highest calibrated model score",
+      "class probability indicators",
+      "engineering prototype"
+    ],
+    "prohibited": [
+      "full multi-label decision",
+      "clinical probability threshold",
+      "diagnosis",
+      "confirmed normal",
+      "safe"
+    ]
+  },
+  "limitations": [
+    "Independent sigmoid class scores do not need to sum to one.",
+    "No secondary abnormality alert is generated from a probability threshold.",
+    "A REFUSED session may retain model outputs for doctor audit, but they are not a valid result."
+  ]
+}

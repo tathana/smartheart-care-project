@@ -1,8 +1,9 @@
 import logging
+import json
 from typing import Optional
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
-from database.models import EcgSession, SessionResult, EcgWindow, AiAnalysis
+from database.models import Alert, EcgSession, SessionResult, EcgWindow, AiAnalysis
 from schemas.analysis_schema import (
     AIAnalysisResponse, 
     SummarySchema, 
@@ -22,7 +23,9 @@ class AnalysisService:
     """
 
     @staticmethod
-    def get_analysis_by_session_id(db: Session, session_id: str) -> AIAnalysisResponse:
+    def get_analysis_by_session_id(
+        db: Session, session_id: str, viewer_role: str = "role_patient"
+    ) -> AIAnalysisResponse:
         logger.info(f"Retrieving AI analysis for session: {session_id}")
         
         # 1. Fetch Session Metadata
@@ -59,7 +62,8 @@ class AnalysisService:
         windows = db.query(EcgWindow).filter(EcgWindow.session_id == session_id).order_by(EcgWindow.window_start).all()
         
         window_details = []
-        first_ai = None  # Using first window's probs as representative for fake AI phase
+        first_ai = None
+        ai_rows = []
         
         from database.models import EcgBeat, BeatAnalysis
         for w in windows:
@@ -68,6 +72,7 @@ class AnalysisService:
             if ai:
                 if first_ai is None:
                     first_ai = ai
+                ai_rows.append(ai)
                 
                 abnormal_beat_count = db.query(EcgBeat).join(
                     BeatAnalysis, EcgBeat.beat_id == BeatAnalysis.beat_id
@@ -96,23 +101,27 @@ class AnalysisService:
             logger.warning(f"No window analysis data found for session: {session_id}. Generating fallback default schema.")
             model_version = "hybrid_v1"
             probabilities_obj = ProbabilitySchema(
-                raw=ProbabilityRawSchema(normal_prob=0.0, af_prob=0.0, pac_prob=0.0, pvc_prob=0.0),
-                calibrated=ProbabilityCalibratedSchema(normal_prob_cal=0.0, af_prob_cal=0.0, pac_prob_cal=0.0, pvc_prob_cal=0.0)
+                raw=ProbabilityRawSchema(normal_prob=0.0, af_prob=0.0, pvc_prob=0.0, pac_prob=0.0),
+                calibrated=ProbabilityCalibratedSchema(normal_prob_cal=0.0, af_prob_cal=0.0, pvc_prob_cal=0.0, pac_prob_cal=0.0)
             )
         else:
             model_version = first_ai.model_version
+            # SessionResult uses the mean of final calibrated probabilities across
+            # windows. The API must expose the same probability source so argmax
+            # and the displayed indicators cannot disagree on multi-window sessions.
+            count_ai = len(ai_rows)
             probabilities_obj = ProbabilitySchema(
                 raw=ProbabilityRawSchema(
-                    normal_prob=first_ai.normal_prob,
-                    af_prob=first_ai.af_prob,
-                    pac_prob=first_ai.pac_prob,
-                    pvc_prob=first_ai.pvc_prob
+                    normal_prob=sum(row.normal_prob for row in ai_rows) / count_ai,
+                    af_prob=sum(row.af_prob for row in ai_rows) / count_ai,
+                    pvc_prob=sum(row.pvc_prob for row in ai_rows) / count_ai,
+                    pac_prob=sum(row.pac_prob for row in ai_rows) / count_ai,
                 ),
                 calibrated=ProbabilityCalibratedSchema(
-                    normal_prob_cal=first_ai.normal_prob_cal,
-                    af_prob_cal=first_ai.af_prob_cal,
-                    pac_prob_cal=first_ai.pac_prob_cal,
-                    pvc_prob_cal=first_ai.pvc_prob_cal
+                    normal_prob_cal=sum(row.normal_prob_cal for row in ai_rows) / count_ai,
+                    af_prob_cal=sum(row.af_prob_cal for row in ai_rows) / count_ai,
+                    pvc_prob_cal=sum(row.pvc_prob_cal for row in ai_rows) / count_ai,
+                    pac_prob_cal=sum(row.pac_prob_cal for row in ai_rows) / count_ai,
                 )
             )
 
@@ -135,7 +144,46 @@ class AnalysisService:
             p_avg, qrs_avg, t_avg = 0.0, 0.0, 0.0
 
         # Infer pipeline status
-        safety_gate = "Passed" if str(session.status).lower() not in ("refused", "sessionstatus.refused") else "Failed"
+        if session_result.safety_decision:
+            safety_gate = "Failed" if session_result.safety_decision == "REFUSED" else "Passed"
+        else:
+            # Backward compatibility for session rows created before Round 5 migration.
+            safety_gate = "Passed" if str(session.status).lower() not in ("refused", "sessionstatus.refused") else "Failed"
+        try:
+            safety_warnings = json.loads(session_result.safety_warnings_json or "[]")
+            failed_safety_gates = json.loads(session_result.safety_failed_gates_json or "[]")
+        except (TypeError, json.JSONDecodeError):
+            logger.warning("Invalid stored safety audit JSON for session %s", session_id)
+            safety_warnings = []
+            failed_safety_gates = []
+        safety_decision = "REFUSED" if safety_gate == "Failed" else "PASSED"
+
+        from services.decision_service import DecisionService
+        session_calibrated_probabilities = {
+            "normal": probabilities_obj.calibrated.normal_prob_cal,
+            "af": probabilities_obj.calibrated.af_prob_cal,
+            "pvc": probabilities_obj.calibrated.pvc_prob_cal,
+            "pac": probabilities_obj.calibrated.pac_prob_cal,
+        }
+        decision = DecisionService.decide(
+            session_calibrated_probabilities, safety_decision
+        )
+        stored_decision_fields = (
+            session_result.decision_contract_version,
+            session_result.decision_mode,
+            session_result.decision_artifact_sha256,
+        )
+        if any(stored_decision_fields) and stored_decision_fields != (
+            decision["contract_version"],
+            decision["decision_mode"],
+            decision["artifact_sha256"],
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Stored decision contract audit does not match the active artifact",
+            )
+        doctor_audit = viewer_role == "role_doctor"
+        expose_probabilities = decision["result_valid"] or doctor_audit
         morph_consistency = "High" if session_result.consistency_score >= 0.8 else ("Moderate" if session_result.consistency_score >= 0.5 else "Low")
         
         # Calculate Session-Level Late Fusion as average of all windows
@@ -171,6 +219,13 @@ class AnalysisService:
         from schemas.analysis_schema import PipelineStatusSchema, BeatMorphologySchema, LateFusionSchema
 
         # 4. Build Dashboard-Ready Pydantic Response
+        from schemas.analysis_schema import DecisionSchema
+        attention_alert = db.query(Alert).filter(
+            Alert.session_id == session_id,
+            Alert.alert_type == "high_risk_attention",
+            Alert.status == "open",
+        ).first()
+
         return AIAnalysisResponse(
             analysis_id=session_result.result_id,
             session_id=session_id,
@@ -190,14 +245,38 @@ class AnalysisService:
                 reasoning_message=session_result.report_summary,
                 consistency_score=session_result.consistency_score,
                 confidence_score=session_result.final_confidence,
-                uncertainty_score=session_result.uncertainty_score
+                uncertainty_score=session_result.uncertainty_score,
+                warnings=safety_warnings,
+                result_valid=decision["result_valid"],
+                display_primary_label=decision["display_primary_label"],
             ),
-            probabilities=probabilities_obj,
+            probabilities=probabilities_obj if expose_probabilities else None,
+            decision=DecisionSchema(
+                contract_version=decision["contract_version"],
+                artifact_sha256=decision["artifact_sha256"],
+                decision_mode=decision["decision_mode"],
+                probability_source=decision["probability_source"],
+                result_valid=decision["result_valid"],
+                display_primary_label=decision["display_primary_label"],
+                secondary_alerts=decision["secondary_alerts"],
+                secondary_probability_thresholds_enabled=decision[
+                    "secondary_probability_thresholds_enabled"
+                ],
+                multi_label_decision_enabled=decision["multi_label_decision_enabled"],
+                probabilities_visibility=decision["probabilities_visibility"],
+                raw_ecg_available_to_authorized_viewers=decision[
+                    "raw_ecg_available_to_authorized_viewers"
+                ],
+            ),
+            attention_alert=attention_alert,
             pipeline_status=PipelineStatusSchema(
                 signal_quality=session.signal_quality or "Unknown",
                 beat_detection="Stable",
                 morphology_consistency=morph_consistency,
-                safety_gate=safety_gate
+                safety_gate=safety_gate,
+                safety_gate_version=session_result.safety_gate_version,
+                failed_safety_gates=failed_safety_gates,
+                safety_warnings=safety_warnings,
             ),
             beat_morphology=BeatMorphologySchema(
                 p_avg=p_avg,
@@ -209,13 +288,13 @@ class AnalysisService:
                 qrs_abnormality_avg=qrs_avg,
                 t_abnormality_avg=t_avg
             ),
-            window_details=window_details,
+            window_details=window_details if expose_probabilities else [],
             late_fusion=LateFusionSchema(
                 rhythm_features=rhythm_features,
                 morphology_features=morphology_features,
                 rhythm_contribution=rhythm_contribution,
                 morphology_contribution=morphology_contribution
-            )
+            ) if expose_probabilities else None,
         )
 
     @staticmethod
@@ -297,5 +376,3 @@ class AnalysisService:
             rhythm_contribution=rhythm_contribution,
             morphology_contribution=morphology_contribution
         )
-
-

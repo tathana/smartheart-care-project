@@ -165,7 +165,7 @@ export default function DashboardHome() {
 
       // Status filter
       if (filter === 'All') return true;
-      const s = (p.last_session_status || '').toLowerCase();
+      const s = (p.last_session_ai_label || p.last_session_status || '').toLowerCase();
       if (filter === 'Normal') return s === 'normal' || s === 'completed';
       if (filter === 'Abnormal') return s === 'af' || s === 'abnormal' || s === 'critical' || s === 'pac' || s === 'pvc';
       if (filter === 'Refused') return s === 'refused';
@@ -192,11 +192,11 @@ export default function DashboardHome() {
   // Clinician Network Statistics
   const totalPatients = patients.length;
   const normalCount = patients.filter(p => {
-    const s = (p.last_session_status || '').toLowerCase();
+    const s = (p.last_session_ai_label || p.last_session_status || '').toLowerCase();
     return s === 'normal' || s === 'completed';
   }).length;
   const abnormalCount = patients.filter(p => {
-    const s = (p.last_session_status || '').toLowerCase();
+    const s = (p.last_session_ai_label || p.last_session_status || '').toLowerCase();
     return s === 'af' || s === 'abnormal' || s === 'critical' || s === 'pac' || s === 'pvc';
   }).length;
   const refusedCount = patients.filter(p => (p.last_session_status || '').toLowerCase() === 'refused').length;
@@ -361,9 +361,12 @@ export default function DashboardHome() {
                       {displayGender}{patient.age ? `, ${patient.age}${ageSuffix}` : ''}
                     </span>
                   </div>
-                  <span className={`status-badge ${statusBadgeClass(patient.last_session_status)}`}>
-                    {formatStatus(patient.last_session_status, isCaregiver)}
+                  <span className={`status-badge ${statusBadgeClass(patient.last_session_ai_label || patient.last_session_status)}`}>
+                    {formatStatus(patient.last_session_ai_label || patient.last_session_status, isCaregiver)}
                   </span>
+                  {patient.last_session_requires_attention && (
+                    <span className="status-badge badge-warning">Requires attention</span>
+                  )}
                 </div>
 
                 <div className="patient-contact-info">
@@ -391,7 +394,7 @@ export default function DashboardHome() {
                         </span>
                       </div>
                     )}
-                    {renderMiniECGStrip(patient.last_session_status, patient.last_session_hr)}
+                    {renderMiniECGStrip(patient.last_session_ai_label || patient.last_session_status, patient.last_session_hr)}
                   </>
                 ) : (
                   <div className="no-measured-placeholder">

@@ -17,7 +17,13 @@ class SessionUploadRequest(BaseModel):
     source_sampling_rate: int = Field(default=125, description="Original hardware sampling rate")
     mobile_sqi_score: float = Field(..., ge=0.0, le=1.0, description="Signal Quality Index from mobile")
     health_note: Optional[HealthNoteSchema] = None
-    ecg_data: List[float] = Field(..., description="Raw ECG float array in mV")
+    ecg_data: List[float] = Field(
+        ...,
+        description=(
+            "Raw device samples. Current Movesense Android path forwards native integer "
+            "samples without amplitude conversion; values are not guaranteed to be mV."
+        ),
+    )
 
 class SessionUploadResponse(BaseResponse):
     session_id: str
