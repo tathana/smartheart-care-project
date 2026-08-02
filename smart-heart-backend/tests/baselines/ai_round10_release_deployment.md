@@ -1,7 +1,7 @@
 # AI Alignment Round 10 — Controlled Deployment Readiness
 
 Date: 2026-08-02
-Status: LOCAL RELEASE GATES PASS; PRODUCTION NOT STARTED
+Status: LOCAL RELEASE CANDIDATE READY; PRODUCTION NOT STARTED
 
 ## Completed locally
 
@@ -22,7 +22,7 @@ The manifest generator records exact source/previous commits and SHA-256 hashes 
 
 ## Production blocker
 
-No GCP mutation was performed. A local release commit exists, but the workstation does not have the `gcloud` command, so server state could not be independently inspected or changed from this environment. Production still requires the immutable SHA to be pushed, a final manifest, fresh backup, migrations, controlled API/Nginx switch, and authenticated smoke evidence.
+No GCP mutation was performed. Local release commits and a generated manifest exist, but the workstation does not have the `gcloud` command, so server state could not be independently inspected or changed. Push to the configured GitHub origin was not performed because that exact external destination still requires explicit approval. Production still requires the immutable SHA to be pushed, fresh backup, migrations, controlled API/Nginx switch, and authenticated smoke evidence.
 
 ## Safety statement
 

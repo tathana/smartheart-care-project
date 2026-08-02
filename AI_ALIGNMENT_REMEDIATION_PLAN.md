@@ -1045,7 +1045,7 @@ Migration รองรับ legacy alerts โดย backfill ค่า audit �
 
 # รอบที่ 10 — Staging และ Controlled Production Deployment
 
-> สถานะปัจจุบัน: **LOCAL RELEASE GATES PASS / PRODUCTION NOT STARTED (2026-08-02)** — release tooling, fail-closed compose, backup/migration/smoke scripts และ rollback runbook พร้อมแล้ว แต่ยังไม่แตะ GCP เพราะเครื่อง local ไม่มี `gcloud` CLI และยังต้องสร้าง clean release commit + final manifest ก่อน รายละเอียดอยู่ที่ `smart-heart-backend/deployment/PRODUCTION_RUNBOOK.md`
+> สถานะปัจจุบัน: **LOCAL RELEASE CANDIDATE READY / PRODUCTION NOT STARTED (2026-08-02)** — clean release commits และ final manifest ถูกสร้างในเครื่องแล้ว แต่ยังไม่แตะ GCP เพราะเครื่อง local ไม่มี `gcloud` CLI และการ push ไป `https://github.com/tathana/smartheart-care-project.git` รอการอนุมัติปลายทางอย่างชัดเจน รายละเอียดอยู่ที่ `smart-heart-backend/deployment/PRODUCTION_RUNBOOK.md`
 
 ## 10.1 หลักการ deploy
 
@@ -1146,7 +1146,7 @@ Rollback ใช้ previous immutable API image/commit และ restart เฉ�
 - [x] Backup/migration/smoke/rollback runbook พร้อม
 - [x] Clean release commit สร้างแล้วบน `codex/ai-alignment`
 - [ ] Push exact SHA ไป remote
-- [ ] Final manifest ระบุ release/previous commit จริง
+- [x] Final manifest ระบุ release/previous commit จริงและเก็บในเครื่อง
 - [ ] Fresh production backup + external copy verified
 - [ ] Production migrations applied
 - [ ] API/Nginx switched to release image
