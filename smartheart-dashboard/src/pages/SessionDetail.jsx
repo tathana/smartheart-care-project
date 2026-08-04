@@ -217,6 +217,7 @@ const SessionDetail = () => {
   if (!data) return <div className="error-state">{isCaregiver ? 'ไม่สามารถโหลดรายงานประเมินผลได้' : 'Failed to load session analysis.'}</div>;
 
   const { summary, probabilities, pipeline_status, beat_morphology, status, decision, attention_alert: attentionAlert } = data;
+  if (!summary) return <div className="error-state">{isCaregiver ? 'ไม่สามารถโหลดรายงานประเมินผลได้' : 'Assessment data unavailable.'}</div>;
   const window_details = data.window_details || [];
   const isRefused = decision?.result_valid === false || status === 'refused' || summary?.prediction_label === 'Unknown';
 
@@ -394,20 +395,20 @@ const SessionDetail = () => {
           <div className="pipeline-grid">
             <div className="pipeline-card glass-card">
               <span className="pipe-label">Signal Quality (SQI)</span>
-              <span className={`pipe-value quality-${pipeline_status.signal_quality?.toLowerCase()}`}>{pipeline_status.signal_quality}</span>
+              <span className={`pipe-value quality-${pipeline_status?.signal_quality?.toLowerCase()}`}>{pipeline_status?.signal_quality}</span>
             </div>
             <div className="pipeline-card glass-card">
               <span className="pipe-label">Beat Detection</span>
-              <span className="pipe-value">{pipeline_status.beat_detection}</span>
+              <span className="pipe-value">{pipeline_status?.beat_detection}</span>
             </div>
             <div className="pipeline-card glass-card">
               <span className="pipe-label">Morphology Consistency</span>
-              <span className="pipe-value">{pipeline_status.morphology_consistency}</span>
+              <span className="pipe-value">{pipeline_status?.morphology_consistency}</span>
             </div>
             <div className="pipeline-card glass-card">
               <span className="pipe-label">Safety Gate</span>
-              <span className={`pipe-value ${pipeline_status.safety_gate === 'Passed' ? 'text-green' : 'text-red'}`}>
-                {pipeline_status.safety_gate}
+              <span className={`pipe-value ${pipeline_status?.safety_gate === 'Passed' ? 'text-green' : 'text-red'}`}>
+                {pipeline_status?.safety_gate}
               </span>
             </div>
           </div>

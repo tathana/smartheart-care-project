@@ -3,7 +3,7 @@ from typing import Optional
 
 from database.models import EcgSession
 from schemas.alert_schema import ProcessingStatusSchema
-from schemas.common_schema import SessionStatus
+from schemas.common_schema import SessionStatus, coerce_enum
 
 
 class ProcessingStatusService:
@@ -34,8 +34,8 @@ class ProcessingStatusService:
 
     @classmethod
     def serialize(cls, session: EcgSession) -> ProcessingStatusSchema:
-        raw_status = session.status.value if isinstance(session.status, SessionStatus) else session.status
-        status = SessionStatus(str(raw_status).lower())
+        # Tolerate legacy rows that stored the status as an enum repr.
+        status = coerce_enum(SessionStatus, session.status, SessionStatus.FAILED)
         now = datetime.now(timezone.utc)
         from services.alert_service import AlertService
         contract, _ = AlertService.load_contract()

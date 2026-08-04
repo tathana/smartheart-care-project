@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from database.models import AccessPermission, Alert, EcgSession, SessionResult, User
 
@@ -77,8 +78,15 @@ class AlertService:
             contract_version=contract["contract_version"],
             contract_artifact_sha256=artifact_sha256,
         )
-        db.add(alert)
-        db.flush()
+        # Insert inside a savepoint so a concurrent writer racing on the unique
+        # alert_key rolls back only this insert, not the surrounding inference
+        # transaction. On conflict, return the alert the other writer created.
+        try:
+            with db.begin_nested():
+                db.add(alert)
+                db.flush()
+        except IntegrityError:
+            return db.query(Alert).filter(Alert.alert_key == key).first()
         return alert
 
     @staticmethod

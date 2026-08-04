@@ -415,10 +415,15 @@ def list_sessions(user_id: Optional[str] = None, db: Session = Depends(get_db), 
         else:
             sessions = db.query(EcgSession).filter(EcgSession.user_id.in_(allowed_ids)).order_by(EcgSession.start_time.desc()).all()
         
+    from schemas.common_schema import SessionStatus, PredictionLabel, coerce_enum
     res = []
     for s in sessions:
+        # Normalize status so legacy enum-repr rows don't leak "SessionStatus.X".
+        s_status = coerce_enum(SessionStatus, s.status)
+        status_value = s_status.value if s_status else s.status
+        is_completed = s_status == SessionStatus.COMPLETED
         ai_confidence = None
-        if s.status == "completed" and s.session_result:
+        if is_completed and s.session_result:
             ai_confidence = s.session_result.final_confidence
         attention_alert = db.query(Alert).filter(
             Alert.session_id == s.session_id,
@@ -435,10 +440,13 @@ def list_sessions(user_id: Optional[str] = None, db: Session = Depends(get_db), 
             "avg_heart_rate": s.avg_heart_rate,
             "signal_quality": s.signal_quality,
             "reliability_score": s.reliability_score,
-            "status": s.status,
+            "status": status_value,
             "status_message": s.status_message,
             "status_updated_at": s.status_updated_at.isoformat() if s.status_updated_at else None,
-            "ai_label": s.session_result.final_label if s.status == "completed" and s.session_result else None,
+            "ai_label": (
+                coerce_enum(PredictionLabel, s.session_result.final_label, PredictionLabel.UNKNOWN).value
+                if is_completed and s.session_result else None
+            ),
             "ai_confidence": ai_confidence,
             "requires_attention": attention_alert is not None,
         })

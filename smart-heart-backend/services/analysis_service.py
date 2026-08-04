@@ -13,6 +13,7 @@ from schemas.analysis_schema import (
     LateFusionSchema
 )
 from schemas.window_schema import WindowAnalysisSchema
+from schemas.common_schema import PredictionLabel, RiskLevel, coerce_enum
 
 logger = logging.getLogger(__name__)
 
@@ -239,8 +240,8 @@ class AnalysisService:
             status=session.status,
             created_at=session_result.created_at,
             summary=SummarySchema(
-                prediction_label=session_result.final_label,
-                risk_level=session_result.risk_level,
+                prediction_label=coerce_enum(PredictionLabel, session_result.final_label, PredictionLabel.UNKNOWN),
+                risk_level=coerce_enum(RiskLevel, session_result.risk_level, RiskLevel.UNKNOWN),
                 recommendation=session_result.recommendation,
                 reasoning_message=session_result.report_summary,
                 consistency_score=session_result.consistency_score,

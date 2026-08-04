@@ -29,11 +29,8 @@ export default function Login() {
       const data = await login(email, password);
 
       // Enforce Role Validation to match the selected Tab
-      if (activeRole === 'role_doctor' && data.role_id !== 'role_doctor') {
-        throw new Error('บัญชีนี้ลงทะเบียนในบทบาทผู้ดูแล/ญาติ กรุณาเข้าใช้งานผ่านแท็บผู้ดูแล');
-      }
-      if (activeRole === 'role_caregiver' && data.role_id !== 'role_caregiver') {
-        throw new Error('บัญชีนี้ลงทะเบียนในบทบาทแพทย์ กรุณาเข้าใช้งานผ่านแท็บแพทย์');
+      if (data.role_id !== activeRole) {
+        throw new Error('บัญชีนี้ไม่มีสิทธิ์เข้าใช้งานในบทบาทที่เลือก กรุณาเลือกบทบาทให้ตรงกับประเภทบัญชี');
       }
 
       // Save user credentials

@@ -102,8 +102,14 @@ class SignalService:
             window_boundaries = []
             samples_per_window = int(source_fs * 10)  # 10s windows
             for i, w in enumerate(windows):
-                start_raw = int(i * samples_per_window)
-                end_raw = int((i + 1) * samples_per_window)
+                # Derive boundaries from the same session-relative offset used for
+                # r-peaks so markers stay aligned even if windows aren't contiguous.
+                if session_start and w.window_start:
+                    w_offset_sec = (w.window_start - session_start).total_seconds()
+                else:
+                    w_offset_sec = i * 10.0
+                start_raw = int(w_offset_sec * source_fs)
+                end_raw = int(start_raw + samples_per_window)
                 
                 # Shift by slice start
                 start_ds = start_raw - start_sample

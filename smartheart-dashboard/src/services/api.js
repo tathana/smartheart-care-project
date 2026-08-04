@@ -26,6 +26,25 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// On 401 the session is no longer valid (e.g. expired token). Clear stored auth
+// and redirect to login instead of letting polling loops spin on failed requests.
+// 403 (permission denied on a resource) is left untouched.
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('smartheart_token');
+      localStorage.removeItem('smartheart_role');
+      localStorage.removeItem('smartheart_user_id');
+      localStorage.removeItem('smartheart_name');
+      if (window.location.pathname !== '/login') {
+        window.location.assign('/login');
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 export const getPatients = async () => {
   const response = await apiClient.get('/patients');
   return response.data;

@@ -74,14 +74,17 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
 
   useEffect(() => {
     if (!sessionId) { setLoading(false); setError(true); return; }
+    let ignore = false;
     setLoading(true); setError(false);
     getSessionSignal(sessionId)
       .then(data => {
+        if (ignore) return;
         if (data?.signal?.length > 0) { setSignalData(data); setViewStart(0); }
         else setError(true);
       })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
+      .catch(() => { if (!ignore) setError(true); })
+      .finally(() => { if (!ignore) setLoading(false); });
+    return () => { ignore = true; };
   }, [sessionId]);
 
   const totalPoints = signalData?.signal?.length ?? 0;
@@ -96,9 +99,13 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
   useEffect(() => {
     if (!sessionId || !signalData) return;
 
+    // Guard against overlapping slice requests: only the latest effect run may
+    // commit its result, so a slow earlier response cannot overwrite a newer view.
+    let ignore = false;
     setWindowLoading(true);
     getSessionSignal(sessionId, startSample, endSample)
       .then(data => {
+        if (ignore) return;
         if (data?.signal?.length > 0) {
           setWindowSignalData(data);
         } else {
@@ -106,12 +113,14 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
         }
       })
       .catch((err) => {
+        if (ignore) return;
         console.error("Failed to load high-resolution ECG slice, falling back to downsampled view", err);
         setWindowSignalData(null);
       })
       .finally(() => {
-        setWindowLoading(false);
+        if (!ignore) setWindowLoading(false);
       });
+    return () => { ignore = true; };
   }, [sessionId, signalData, startSample, endSample]);
 
   // Focus sample effect (Jump to Beat)
@@ -141,7 +150,7 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
 
   const visibleRPeaksSet = useMemo(() => {
     if (isSlicedView) {
-      return new Set(windowSignalData.r_peaks.map(p => startSample + p));
+      return new Set((windowSignalData.r_peaks ?? []).map(p => startSample + p));
     }
     const visibleRPeaks = signalData?.r_peaks?.filter(
       (peak) => peak >= viewStart && peak <= viewEnd
@@ -151,7 +160,7 @@ const ECGViewer = ({ sessionId, focusSampleIndex, sessionInfo }) => {
 
   const visibleWindowBoundaries = useMemo(() => {
     if (isSlicedView) {
-      return windowSignalData.window_boundaries.map(boundary => ({
+      return (windowSignalData.window_boundaries ?? []).map(boundary => ({
         ...boundary,
         chart_x: startSample + boundary.start_idx
       }));

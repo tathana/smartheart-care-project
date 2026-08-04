@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { register } from '../services/api';
 import { Activity, ShieldAlert, Key, Mail, User, Phone, CheckCircle, Shield } from 'lucide-react';
@@ -15,6 +15,11 @@ export default function Register() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const redirectTimer = useRef(null);
+
+  useEffect(() => () => {
+    if (redirectTimer.current) clearTimeout(redirectTimer.current);
+  }, []);
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -44,7 +49,7 @@ export default function Register() {
       });
 
       setSuccess('Account created successfully! Redirecting to login page...');
-      setTimeout(() => {
+      redirectTimer.current = setTimeout(() => {
         navigate('/login');
       }, 2000);
     } catch (err) {
