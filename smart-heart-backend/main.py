@@ -1,4 +1,5 @@
 import logging
+import os
 import uuid
 from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
@@ -24,6 +25,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Deployment environment: "production" enables fail-closed security behaviour
+# (no seed data, JWT_SECRET required). Defaults to development.
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
+
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
@@ -32,10 +37,25 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Enable CORS for the dashboard
+# Enable CORS for the dashboard.
+# Origins are restricted to an explicit allow-list. Set ALLOWED_ORIGINS in production
+# (comma-separated). The mobile app is a native client and does not send an Origin
+# header, so tightening this does not affect app uploads.
+_allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "").strip()
+if _allowed_origins_env:
+    ALLOWED_ORIGINS = [o.strip() for o in _allowed_origins_env.split(",") if o.strip()]
+else:
+    # Development default: local dashboard dev servers only.
+    ALLOWED_ORIGINS = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Adjust this in production
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -44,9 +64,20 @@ app.add_middleware(
 @app.on_event("startup")
 def auto_seed_database():
     """
-    Auto-inserts required seed data on every startup.
-    Uses ON CONFLICT DO NOTHING so it's safe to run repeatedly.
+    Auto-inserts development seed data on startup.
+
+    Disabled in production: seeding well-known accounts (with a fixed password) and
+    pre-granted permissions must never run against a real deployment. Enable only in
+    development (default) or explicitly via SEED_DEV_DATA=true.
     """
+    seed_enabled = (
+        os.getenv("SEED_DEV_DATA", "").strip().lower() == "true"
+        or ENVIRONMENT != "production"
+    )
+    if not seed_enabled:
+        logger.info("[Startup] Seeding disabled (ENVIRONMENT=production and SEED_DEV_DATA not set).")
+        return
+
     from database.session import SessionLocal
     from database.models import Role, User, Device, AccessPermission
     from services.security import get_password_hash
@@ -319,11 +350,18 @@ def list_patients(db: Session = Depends(get_db), current_user: User = Depends(ge
 # --- ECG Session Endpoints ---
 
 @app.post("/v1/sessions", response_model=SessionUploadResponse, status_code=status.HTTP_201_CREATED, tags=["Sessions"])
-def upload_session(request: SessionUploadRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def upload_session(request: SessionUploadRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """
-    Uploads a new ECG session from the mobile app.
-    Unsecured endpoint (or could check current_user, but keep open for sync ease)
+    Uploads a new ECG session from the mobile app. Requires authentication; the
+    session is always attributed to the authenticated user, so a client cannot
+    inject sessions on behalf of another user_id.
     """
+    if request.user_id != current_user.user_id:
+        logger.warning(
+            f"Upload user_id mismatch (token={current_user.user_id}, body={request.user_id}); "
+            "attributing session to the authenticated user."
+        )
+        request.user_id = current_user.user_id
     logger.info(f"Received upload request for session: {request.session_id}")
     try:
         response = UploadService.process_upload(db=db, request=request, background_tasks=background_tasks)

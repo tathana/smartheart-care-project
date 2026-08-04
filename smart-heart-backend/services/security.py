@@ -11,7 +11,27 @@ from database.session import get_db
 from database.models import User
 
 # Configuration
-SECRET_KEY = os.getenv("JWT_SECRET", "smartheart_jwt_secret_key_clinical_assessment_2026_capstone_assess")
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
+
+# Development/test convenience key. It is NEVER used when ENVIRONMENT=production:
+# in production a real JWT_SECRET must be supplied via the environment or the app
+# refuses to start (fail-closed), so a known key can never sign production tokens.
+_DEV_JWT_FALLBACK = "smartheart-dev-insecure-key-do-not-use-in-production"
+
+
+def _load_jwt_secret() -> str:
+    secret = os.getenv("JWT_SECRET")
+    if secret:
+        return secret
+    if ENVIRONMENT == "production":
+        raise RuntimeError(
+            "JWT_SECRET environment variable must be set when ENVIRONMENT=production. "
+            "Refusing to start with an insecure default signing key."
+        )
+    return _DEV_JWT_FALLBACK
+
+
+SECRET_KEY = _load_jwt_secret()
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours
 

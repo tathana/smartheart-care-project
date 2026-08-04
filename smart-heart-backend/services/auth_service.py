@@ -8,23 +8,23 @@ from services.security import get_password_hash, verify_password, create_access_
 
 logger = logging.getLogger(__name__)
 
+# Pre-computed bcrypt hash used to keep login timing constant when the user is not
+# found, removing a timing oracle that would otherwise enable account enumeration.
+_DUMMY_PASSWORD_HASH = get_password_hash("dummy-password-for-constant-time-login")
+
 class AuthService:
     @staticmethod
     def register_user(db: Session, request: RegisterRequest) -> User:
         logger.info(f"Registering user with email: {request.email}, role: {request.role_id}")
         
-        # 1. Check if email exists
-        if db.query(User).filter(User.email == request.email).first():
+        # 1 & 2. Check if email or phone already exists. Use a single generic message
+        # for both so registration does not reveal which identifier is already in use.
+        email_taken = db.query(User).filter(User.email == request.email).first() is not None
+        phone_taken = bool(request.phone) and db.query(User).filter(User.phone == request.phone).first() is not None
+        if email_taken or phone_taken:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Email is already registered"
-            )
-            
-        # 2. Check if phone exists (if provided)
-        if request.phone and db.query(User).filter(User.phone == request.phone).first():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Phone number is already registered"
+                detail="These account details are already registered"
             )
             
         # 3. Check if role exists
@@ -61,7 +61,17 @@ class AuthService:
         elif request.phone:
             user = db.query(User).filter(User.phone == request.phone).first()
             
-        if not user or not verify_password(request.password, user.password_hash):
+        if not user:
+            # Perform a dummy hash comparison so response time does not reveal
+            # whether the account exists (prevents user enumeration via timing).
+            verify_password(request.password, _DUMMY_PASSWORD_HASH)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Incorrect credentials",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        if not verify_password(request.password, user.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Incorrect credentials",

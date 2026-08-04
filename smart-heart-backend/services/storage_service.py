@@ -51,7 +51,14 @@ class StorageService:
         
         # storage/YYYY/MM/DD/uuid.bin
         relative_path = os.path.join(year_str, month_str, day_str, f"{session_id}.bin")
-        absolute_path = os.path.join(STORAGE_ROOT, relative_path)
+        absolute_path = os.path.abspath(os.path.join(STORAGE_ROOT, relative_path))
+
+        # Defense in depth: refuse any resolved path that escapes STORAGE_ROOT,
+        # even if an unexpected session_id slipped past schema validation.
+        storage_root_abs = os.path.abspath(STORAGE_ROOT)
+        if os.path.commonpath([storage_root_abs, absolute_path]) != storage_root_abs:
+            raise ValueError("Resolved storage path escapes STORAGE_ROOT")
+
         meta_absolute_path = absolute_path.replace(".bin", ".meta.json")
         
         try:
