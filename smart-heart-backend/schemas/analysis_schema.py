@@ -94,6 +94,6 @@ class AIAnalysisResponse(BaseModel):
     decision: DecisionSchema
     attention_alert: Optional[AttentionAlertSchema] = None
     pipeline_status: PipelineStatusSchema
-    beat_morphology: BeatMorphologySchema
+    beat_morphology: Optional[BeatMorphologySchema] = None
     window_details: List[WindowAnalysisSchema]
     late_fusion: Optional[LateFusionSchema] = None

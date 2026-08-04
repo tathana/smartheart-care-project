@@ -278,16 +278,13 @@ class AnalysisService:
                 failed_safety_gates=failed_safety_gates,
                 safety_warnings=safety_warnings,
             ),
+            # Beat-level AI morphology is an inference output, so it is withheld on
+            # refused sessions for non-doctor viewers (same rule as probabilities).
             beat_morphology=BeatMorphologySchema(
-                p_avg=p_avg,
                 p_abnormality_avg=p_avg,
                 qrs_abnormality_avg=qrs_avg,
-                t_abnormality_avg=t_avg
-            ) if hasattr(BeatMorphologySchema, 'p_avg') else BeatMorphologySchema(
-                p_abnormality_avg=p_avg,
-                qrs_abnormality_avg=qrs_avg,
-                t_abnormality_avg=t_avg
-            ),
+                t_abnormality_avg=t_avg,
+            ) if expose_probabilities else None,
             window_details=window_details if expose_probabilities else [],
             late_fusion=LateFusionSchema(
                 rhythm_features=rhythm_features,

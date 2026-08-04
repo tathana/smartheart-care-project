@@ -30,10 +30,20 @@ function statusBadgeClass(status) {
   if (!status) return 'badge-unknown';
   const s = status.toLowerCase();
   if (s === 'normal' || s === 'completed') return 'badge-normal';
-  if (s === 'refused') return 'badge-refused';
+  if (s === 'refused' || s === 'failed') return 'badge-refused';
   if (s === 'af' || s === 'abnormal' || s === 'critical') return 'badge-critical';
   if (s === 'pac' || s === 'pvc') return 'badge-warning';
+  if (s === 'processing' || s === 'uploaded') return 'badge-unknown';
   return 'badge-unknown';
+}
+
+// Lifecycle status wins over the AI label so a refused/failed/processing session
+// never surfaces a medical AI result. Only completed sessions show the AI label.
+function resolveDisplayState(status, aiLabel) {
+  const s = (status || '').toLowerCase();
+  if (s === 'completed') return aiLabel || status || '';
+  if (s) return status;
+  return aiLabel || '';
 }
 
 function formatStatus(status, isCaregiver = false) {
@@ -45,6 +55,9 @@ function formatStatus(status, isCaregiver = false) {
     if (s === 'af' || s === 'abnormal' || s === 'critical') return 'ผิดปกติ (AFib)';
     if (s === 'pac') return 'ผิดปกติ (PAC)';
     if (s === 'pvc') return 'ผิดปกติ (PVC)';
+    if (s === 'processing') return 'กำลังประมวลผล';
+    if (s === 'uploaded') return 'รอประมวลผล';
+    if (s === 'failed') return 'ประมวลผลไม่สำเร็จ';
     return status;
   }
   if (s === 'normal') return 'Normal';
@@ -53,6 +66,9 @@ function formatStatus(status, isCaregiver = false) {
   if (s === 'af') return 'AFib';
   if (s === 'pac') return 'PAC';
   if (s === 'pvc') return 'PVC';
+  if (s === 'processing') return 'Processing';
+  if (s === 'uploaded') return 'Uploaded';
+  if (s === 'failed') return 'Failed';
   return status;
 }
 
@@ -148,6 +164,8 @@ function HRTooltip({ active, payload, label }) {
 function renderMiniECGStrip(status, heartRate) {
   const hr = parseFloat(heartRate) || 75;
   const stat = (status || '').toLowerCase();
+  // Non-outcome lifecycle states have no waveform to characterise.
+  if (stat === 'processing' || stat === 'uploaded' || stat === 'failed') return null;
   const isRefused = stat === 'refused';
   const isAbnormal = stat === 'abnormal' || stat === 'critical' || stat === 'af' || stat === 'pac' || stat === 'pvc';
   
@@ -272,7 +290,7 @@ export default function PatientProfile() {
   const filteredSessions = sessions
     .filter((s) => {
       if (filter === 'All') return true;
-      const st = (s.ai_label || s.status || '').toLowerCase();
+      const st = resolveDisplayState(s.status, s.ai_label).toLowerCase();
       if (filter === 'Normal') return st === 'normal' || st === 'completed';
       if (filter === 'Abnormal') return st === 'af' || st === 'pac' || st === 'pvc' || st === 'abnormal';
       if (filter === 'Refused') return st === 'refused';
@@ -378,7 +396,7 @@ export default function PatientProfile() {
       </div>
 
       {/* Daily Care Coaching Card (Caregiver Only) */}
-      {isCaregiver && renderCaregiverCoaching(patient?.last_session_ai_label || patient?.last_session_status, patient?.full_name)}
+      {isCaregiver && renderCaregiverCoaching(resolveDisplayState(patient?.last_session_status, patient?.last_session_ai_label), patient?.full_name)}
 
       {/* Stats Bar */}
       <div className="stats-bar">
@@ -504,8 +522,8 @@ export default function PatientProfile() {
                   <span className="session-id-label">{isCaregiver ? 'การตรวจครั้งที่' : 'Session'}</span>
                   <span className="session-id-value">#{shortId(session.session_id)}</span>
                 </div>
-                <span className={`status-badge ${statusBadgeClass(session.ai_label || session.status)}`}>
-                  {formatStatus(session.ai_label || session.status, isCaregiver)}
+                <span className={`status-badge ${statusBadgeClass(resolveDisplayState(session.status, session.ai_label))}`}>
+                  {formatStatus(resolveDisplayState(session.status, session.ai_label), isCaregiver)}
                 </span>
                 {session.requires_attention && (
                   <span className="status-badge badge-warning">Requires attention</span>
@@ -519,7 +537,7 @@ export default function PatientProfile() {
                 </span>
               </div>
 
-              {renderMiniECGStrip(session.ai_label || session.status, session.avg_heart_rate)}
+              {renderMiniECGStrip(resolveDisplayState(session.status, session.ai_label), session.avg_heart_rate)}
 
               {(session.status === 'processing' || session.status === 'uploaded' || session.status === 'failed') && (
                 <p className="session-status-message">{session.status_message || 'Status update unavailable.'}</p>

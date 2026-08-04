@@ -17,10 +17,21 @@ function statusBadgeClass(status) {
   if (!status) return 'badge-unknown';
   const s = status.toLowerCase();
   if (s === 'normal' || s === 'completed') return 'badge-normal';
-  if (s === 'refused') return 'badge-refused';
+  if (s === 'refused' || s === 'failed') return 'badge-refused';
   if (s === 'af' || s === 'abnormal' || s === 'critical') return 'badge-critical';
   if (s === 'pac' || s === 'pvc') return 'badge-warning';
+  if (s === 'processing' || s === 'uploaded') return 'badge-unknown';
   return 'badge-unknown';
+}
+
+// Resolve what a session card should display. Lifecycle status wins over the AI
+// label, so a refused/failed/processing session never surfaces a medical AI
+// result. Only a completed session shows its AI label (Normal/AF/PVC/PAC).
+function resolveDisplayState(status, aiLabel) {
+  const s = (status || '').toLowerCase();
+  if (s === 'completed') return aiLabel || status || '';
+  if (s) return status;
+  return aiLabel || '';
 }
 
 function formatStatus(status, isCaregiver = false) {
@@ -32,6 +43,9 @@ function formatStatus(status, isCaregiver = false) {
     if (s === 'af' || s === 'abnormal' || s === 'critical') return 'ผิดปกติ (AFib)';
     if (s === 'pac') return 'ผิดปกติ (PAC)';
     if (s === 'pvc') return 'ผิดปกติ (PVC)';
+    if (s === 'processing') return 'กำลังประมวลผล';
+    if (s === 'uploaded') return 'รอประมวลผล';
+    if (s === 'failed') return 'ประมวลผลไม่สำเร็จ';
     return status;
   }
   if (s === 'normal') return 'Normal';
@@ -40,6 +54,9 @@ function formatStatus(status, isCaregiver = false) {
   if (s === 'af') return 'AFib';
   if (s === 'pac') return 'PAC';
   if (s === 'pvc') return 'PVC';
+  if (s === 'processing') return 'Processing';
+  if (s === 'uploaded') return 'Uploaded';
+  if (s === 'failed') return 'Failed';
   return status;
 }
 
@@ -47,6 +64,9 @@ function renderMiniECGStrip(status, heartRate) {
   if (!status) return null;
   const hr = parseFloat(heartRate) || 75;
   const stat = status.toLowerCase();
+  // Non-outcome lifecycle states have no waveform to characterise; don't draw a
+  // (misleadingly normal-looking) strip for them.
+  if (stat === 'processing' || stat === 'uploaded' || stat === 'failed') return null;
   const isRefused = stat === 'refused';
   const isAbnormal = stat === 'abnormal' || stat === 'critical' || stat === 'af' || stat === 'pac' || stat === 'pvc';
   
@@ -165,7 +185,7 @@ export default function DashboardHome() {
 
       // Status filter
       if (filter === 'All') return true;
-      const s = (p.last_session_ai_label || p.last_session_status || '').toLowerCase();
+      const s = resolveDisplayState(p.last_session_status, p.last_session_ai_label).toLowerCase();
       if (filter === 'Normal') return s === 'normal' || s === 'completed';
       if (filter === 'Abnormal') return s === 'af' || s === 'abnormal' || s === 'critical' || s === 'pac' || s === 'pvc';
       if (filter === 'Refused') return s === 'refused';
@@ -192,11 +212,11 @@ export default function DashboardHome() {
   // Clinician Network Statistics
   const totalPatients = patients.length;
   const normalCount = patients.filter(p => {
-    const s = (p.last_session_ai_label || p.last_session_status || '').toLowerCase();
+    const s = resolveDisplayState(p.last_session_status, p.last_session_ai_label).toLowerCase();
     return s === 'normal' || s === 'completed';
   }).length;
   const abnormalCount = patients.filter(p => {
-    const s = (p.last_session_ai_label || p.last_session_status || '').toLowerCase();
+    const s = resolveDisplayState(p.last_session_status, p.last_session_ai_label).toLowerCase();
     return s === 'af' || s === 'abnormal' || s === 'critical' || s === 'pac' || s === 'pvc';
   }).length;
   const refusedCount = patients.filter(p => (p.last_session_status || '').toLowerCase() === 'refused').length;
@@ -361,8 +381,8 @@ export default function DashboardHome() {
                       {displayGender}{patient.age ? `, ${patient.age}${ageSuffix}` : ''}
                     </span>
                   </div>
-                  <span className={`status-badge ${statusBadgeClass(patient.last_session_ai_label || patient.last_session_status)}`}>
-                    {formatStatus(patient.last_session_ai_label || patient.last_session_status, isCaregiver)}
+                  <span className={`status-badge ${statusBadgeClass(resolveDisplayState(patient.last_session_status, patient.last_session_ai_label))}`}>
+                    {formatStatus(resolveDisplayState(patient.last_session_status, patient.last_session_ai_label), isCaregiver)}
                   </span>
                   {patient.last_session_requires_attention && (
                     <span className="status-badge badge-warning">Requires attention</span>
@@ -394,7 +414,7 @@ export default function DashboardHome() {
                         </span>
                       </div>
                     )}
-                    {renderMiniECGStrip(patient.last_session_ai_label || patient.last_session_status, patient.last_session_hr)}
+                    {renderMiniECGStrip(resolveDisplayState(patient.last_session_status, patient.last_session_ai_label), patient.last_session_hr)}
                   </>
                 ) : (
                   <div className="no-measured-placeholder">

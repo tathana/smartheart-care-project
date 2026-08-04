@@ -370,7 +370,9 @@ const SessionDetail = () => {
           status: isRefused ? 'AI result unavailable' : translateDiagnosis(summary?.display_primary_label || summary?.prediction_label || status, isCaregiver),
           heartRate: window_details?.length > 0 ? (window_details.reduce((acc, w) => acc + (w.rr_feature?.hr_avg || 0), 0) / window_details.length) : null,
           signalQuality: formatSignalQuality(pipeline_status?.signal_quality, isCaregiver),
-          reliability: summary?.confidence_score
+          // Confidence is an AI-derived metric; withhold it on refused sessions
+          // (raw ECG stays visible, but no AI reliability figure).
+          reliability: isRefused ? null : summary?.confidence_score
         }}
       />
       {isCaregiver && (
