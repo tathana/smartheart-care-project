@@ -44,13 +44,16 @@ class BeatDetectionService:
             prev = valid_peaks[-1]
             curr = peaks[i]
             rr_sec = (curr - prev) / float(fs)
-            
-            # Constraint: 0.3s < RR < 2.0s (30 bpm to 200 bpm)
-            if 0.3 <= rr_sec <= 2.0:
+
+            # Reject only beats inside the refractory window of the last accepted
+            # beat (RR < 0.3s => likely a double detection). A long RR is a genuine
+            # pause/gap, so the beat is kept and becomes the new anchor. Freezing the
+            # anchor on a long gap would cascade-reject every subsequent real beat.
+            if rr_sec < 0.3:
+                logger.debug(f"[BeatDetection] Rejecting candidate peak at {curr} inside refractory window: RR {rr_sec:.2f}s")
+            else:
                 valid_peaks.append(int(curr))
                 rr_intervals.append(rr_sec)
-            else:
-                logger.debug(f"[BeatDetection] Rejecting candidate peak at {curr} due to RR interval violation: {rr_sec:.2f}s")
                 
         logger.info(f"[BeatDetection] Verified {len(valid_peaks)} clinical R-peaks. Avg RR: {np.mean(rr_intervals) if rr_intervals else 0:.2f}s")
         

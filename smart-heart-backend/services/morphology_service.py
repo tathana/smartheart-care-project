@@ -50,14 +50,19 @@ class MorphologyService:
                 logger.error(f"[MorphologyService] Failed to load morphology weights: {e}")
                 raise e
         else:
-            logger.warning(f"[MorphologyService] Weights file not found at {weights_path}!")
+            # Fail closed: without real weights the analyzer would fabricate
+            # morphology/stability and silently satisfy the stability safety gate.
+            logger.error(f"[MorphologyService] Weights file not found at {weights_path}!")
+            raise FileNotFoundError(f"Morphology weights not found at {weights_path}")
 
     def extract_and_analyze_beats(self, signal: np.ndarray, rpeaks: list, session_id: str) -> dict:
         logger.info(f"[MorphologyService] Analyzing {len(rpeaks)} beats for morphology abnormalities...")
         
         if not self.is_loaded:
-            logger.warning("[MorphologyService] Model not loaded! Returning default morphology features.")
-            return {"p_abn_max": 0.05, "qrs_abn_ratio": 0.0, "t_abn_max": 0.05, "morphology_stability": 0.95, "beats_indices": rpeaks}
+            # Fail closed rather than fabricate a high stability that would bypass
+            # the morphology safety gate.
+            logger.error("[MorphologyService] Model not loaded; refusing to fabricate morphology features.")
+            raise RuntimeError("Morphology model is not loaded")
             
         beat_length = 300
         pre_r = 100

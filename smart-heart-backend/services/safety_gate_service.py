@@ -85,7 +85,9 @@ class SafetyGateService:
             raise ValueError("Safety gate raw signal must be non-empty and finite")
         observations = {
             "raw_std": float(np.std(raw)),
-            "mobile_sqi": float(mobile_sqi),
+            # A missing SQI cannot be verified, so treat it as 0.0 — this fails the
+            # mobile_sqi gate (clean REFUSED) instead of raising a TypeError.
+            "mobile_sqi": float(mobile_sqi) if mobile_sqi is not None else 0.0,
             "beats_count": int(beats_count),
             "stability": float(stability),
             "uncertainty": float(uncertainty),
