@@ -380,6 +380,13 @@ class AnalysisService:
             import torch
 
             loader = ModelLoaderService.get_instance()
+            if loader.fusion_model is None:
+                # Lazily load once per process (e.g. viewing an old session before
+                # any inference has run in this worker). Same paths inference uses.
+                loader.load_model(
+                    "smartheart_hybrid_engine_v1/cnn_lstm/config.yaml",
+                    "smartheart_hybrid_engine_v1/cnn_lstm/weights.pt",
+                )
             if loader.fusion_model is not None and len(rhythm_features) == 4 and len(morph_features) == 16:
                 full_vec = np.asarray(list(rhythm_features) + list(morph_features), dtype=np.float32)
 
