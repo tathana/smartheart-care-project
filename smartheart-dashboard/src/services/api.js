@@ -1,10 +1,17 @@
 import axios from 'axios';
 
-// Detect if running in local Vite development server or production environment
+// Detect if running in local Vite development server or production environment.
+// In dev the dashboard talks to a local backend; the target is configurable via
+// Vite env vars so you can point at the original (8000) or a candidate (8001):
+//   VITE_API_BASE_URL  — full base, e.g. http://localhost:8001/v1 (wins if set)
+//   VITE_API_PORT      — dev backend port (default 8000)
 const isDev = window.location.port === '5173' || window.location.port === '3000';
-const API_BASE_URL = isDev
-  ? `http://${window.location.hostname}:8000/v1`
-  : `${window.location.protocol}//${window.location.host}/v1`;
+const DEV_PORT = (import.meta.env && import.meta.env.VITE_API_PORT) || '8000';
+const API_BASE_URL =
+  (import.meta.env && import.meta.env.VITE_API_BASE_URL) ||
+  (isDev
+    ? `http://${window.location.hostname}:${DEV_PORT}/v1`
+    : `${window.location.protocol}//${window.location.host}/v1`);
 
 
 const apiClient = axios.create({

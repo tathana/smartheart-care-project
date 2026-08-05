@@ -10,6 +10,7 @@ import ECGViewer from '../components/ECGViewer';
 import SafetyAuditView from '../components/SafetyAuditView';
 import BeatDrillDown from '../components/BeatDrillDown';
 import ExportButton from '../components/ExportButton';
+import DoctorExplainSuite from '../components/explain/DoctorExplainSuite';
 import './SessionDetail.css';
 
 function translateRisk(risk) {
@@ -191,6 +192,10 @@ const SessionDetail = () => {
 
   const userRole = localStorage.getItem('smartheart_role') || 'role_doctor';
   const isCaregiver = userRole === 'role_caregiver';
+  // Legacy doctor analytics (pipeline observability, old morphology/rhythm/late-fusion
+  // grids) are superseded by DoctorExplainSuite. Kept in the file but disabled to
+  // avoid duplication; flip to true to restore the previous panels.
+  const SHOW_LEGACY_PANELS = false;
 
 
 
@@ -359,7 +364,7 @@ const SessionDetail = () => {
 
 
       {/* ── ECG Signal Viewer (always shown) ── */}
-      <div className="section-title mt-top">
+      <div className="section-title mt-top" id="dx-ecg-anchor">
         <Activity size={24} className="icon-cyan" />
         <h3>{isCaregiver ? 'กราฟแสดงจังหวะคลื่นหัวใจ 5 นาที' : 'ECG Signal Preview'}</h3>
       </div>
@@ -382,11 +387,22 @@ const SessionDetail = () => {
         </p>
       )}
 
+      {/* ── Explainable-AI Suite (Doctor Only) ── */}
+      {!isCaregiver && (!isRefused || showAdvancedRefused) && (
+        <DoctorExplainSuite
+          data={data}
+          sessionId={id}
+          primaryLabel={summary?.display_primary_label || summary?.prediction_label}
+          onFocusSample={setFocusSampleIndex}
+          onViewBeats={() => { setSelectedWindow(null); setShowBeats(true); }}
+        />
+      )}
+
       {/* ── Caregiver Daily Care & Guidance Panel (Caregiver Only) ── */}
       {isCaregiver && !isRefused && renderCaregiverCoachingPanel(summary?.display_primary_label || summary?.prediction_label || status, data.patient_name)}
 
-      {/* ── Pipeline Observability (Doctor Only) ── */}
-      {!isCaregiver && (
+      {/* ── Pipeline Observability (Doctor Only) — legacy, superseded by suite ── */}
+      {SHOW_LEGACY_PANELS && !isCaregiver && (
         <>
           <div className="section-title mt-top">
             <ActivitySquare size={24} className="icon-cyan" />
@@ -415,8 +431,8 @@ const SessionDetail = () => {
         </>
       )}
 
-      {/* ── Beat-Level Morphology + 10s Rhythm Classifiers (Doctor Only) ── */}
-      {(!isRefused || showAdvancedRefused) && !isCaregiver && (
+      {/* ── Beat-Level Morphology + 10s Rhythm Classifiers (Doctor Only) — legacy ── */}
+      {SHOW_LEGACY_PANELS && (!isRefused || showAdvancedRefused) && !isCaregiver && (
         <>
           {isRefused && (
             <div className="warning-banner-red glass-card" style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1.5px solid #EF4444', color: '#EF4444', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
