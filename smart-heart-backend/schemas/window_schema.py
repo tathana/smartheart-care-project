@@ -35,6 +35,9 @@ class LateFusionSchema(BaseModel):
     morphology_features: List[float]
     rhythm_contribution: float
     morphology_contribution: float
+    # How the contribution split was derived: "ablation" = measured by neutralizing
+    # each block on the fusion model (per-session, real); "prior" = fixed fallback.
+    modality_source: str = "ablation"
 
 class WindowAnalysisSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)

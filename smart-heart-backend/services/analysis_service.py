@@ -166,6 +166,8 @@ class AnalysisService:
             "pvc": probabilities_obj.calibrated.pvc_prob_cal,
             "pac": probabilities_obj.calibrated.pac_prob_cal,
         }
+        _sorted_probs = sorted(session_calibrated_probabilities.values(), reverse=True)
+        decision_margin = float(_sorted_probs[0] - _sorted_probs[1]) if len(_sorted_probs) >= 2 else None
         decision = DecisionService.decide(
             session_calibrated_probabilities, safety_decision
         )
@@ -250,6 +252,7 @@ class AnalysisService:
                 warnings=safety_warnings,
                 result_valid=decision["result_valid"],
                 display_primary_label=decision["display_primary_label"],
+                margin=decision_margin if decision["result_valid"] else None,
             ),
             probabilities=probabilities_obj if expose_probabilities else None,
             decision=DecisionSchema(
@@ -291,7 +294,8 @@ class AnalysisService:
                 rhythm_features=rhythm_features,
                 morphology_features=morphology_features,
                 rhythm_contribution=rhythm_contribution,
-                morphology_contribution=morphology_contribution
+                morphology_contribution=morphology_contribution,
+                modality_source=next((d.late_fusion.modality_source for d in window_details if d.late_fusion), "prior"),
             ) if expose_probabilities else None,
         )
 
@@ -308,17 +312,11 @@ class AnalysisService:
             ai.pac_prob_cal
         ]
         
-        # Calculate contributions based on prediction label
         prediction = ai.prediction_label
-        if prediction == "AF":
-            rhythm_contribution = 0.78
-            morphology_contribution = 0.22
-        elif prediction in ("PVC", "PAC"):
-            rhythm_contribution = 0.42
-            morphology_contribution = 0.58
-        else:
-            rhythm_contribution = 0.52
-            morphology_contribution = 0.48
+        # Contributions are measured by ablation on the fusion model once the 20-D
+        # input is assembled (below). Defaults are only used if ablation cannot run.
+        rhythm_contribution, morphology_contribution = 0.5, 0.5
+        modality_source = "prior"
 
         # 2. Morphology features: 16 values
         # Extract beats and compute features dynamically
@@ -368,9 +366,49 @@ class AnalysisService:
         aggregated_dict = aggregator.aggregate_window(df)
         morph_features = [float(aggregated_dict[f]) for f in aggregator.feature_schema]
 
+        # ── Modality attribution via ablation ──────────────────────────────────
+        # Run the fusion model three times on the real 20-D input:
+        #   full · rhythm block neutralized (0.25 uniform) · morphology block (0.5).
+        # The larger the drop in the winning-class probability when a block is
+        # removed, the more that block drove this session's decision. This replaces
+        # the old fixed-by-label prior and reflects THIS patient. Baselines:
+        # 0.25 = "no rhythm opinion" (uniform over 4 classes), 0.5 = the aggregator's
+        # missing-value fill for morphology features.
+        try:
+            from services.model_loader_service import ModelLoaderService
+            from scipy.special import expit
+            import torch
+
+            loader = ModelLoaderService.get_instance()
+            if loader.fusion_model is not None and len(rhythm_features) == 4 and len(morph_features) == 16:
+                full_vec = np.asarray(list(rhythm_features) + list(morph_features), dtype=np.float32)
+
+                def _fusion_probs(vec):
+                    with torch.no_grad():
+                        logits = loader.fusion_model(torch.tensor(vec, dtype=torch.float32).to(loader.device))
+                    return expit(np.asarray(logits.cpu().numpy()).reshape(-1))
+
+                class_labels = ["Normal", "AF", "PVC", "PAC"]
+                probs_full = _fusion_probs(full_vec)
+                ci = class_labels.index(prediction) if prediction in class_labels else int(np.argmax(probs_full))
+
+                rhythm_off = full_vec.copy(); rhythm_off[0:4] = 0.25
+                morph_off = full_vec.copy(); morph_off[4:20] = 0.5
+
+                drop_r = max(0.0, float(probs_full[ci] - _fusion_probs(rhythm_off)[ci]))
+                drop_m = max(0.0, float(probs_full[ci] - _fusion_probs(morph_off)[ci]))
+                total = drop_r + drop_m
+                if total > 1e-9:
+                    rhythm_contribution = drop_r / total
+                    morphology_contribution = drop_m / total
+                    modality_source = "ablation"
+        except Exception as exc:  # never let attribution break the analysis response
+            logger.warning("Modality ablation failed for window %s: %s", getattr(w, "window_id", "?"), exc)
+
         return LateFusionSchema(
             rhythm_features=rhythm_features,
             morphology_features=morph_features,
             rhythm_contribution=rhythm_contribution,
-            morphology_contribution=morphology_contribution
+            morphology_contribution=morphology_contribution,
+            modality_source=modality_source,
         )

@@ -18,6 +18,8 @@ class SummarySchema(BaseModel):
     warnings: List[str] = Field(default_factory=list)
     result_valid: bool = True
     display_primary_label: Optional[PredictionLabel] = None
+    # Decision decisiveness: top class probability minus the runner-up (session mean).
+    margin: Optional[float] = None
 
 class ProbabilityRawSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
