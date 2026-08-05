@@ -52,8 +52,9 @@
 .dx-flag .dx-ic{width:33px;height:33px;border-radius:9px;display:grid;place-items:center;flex:none;font-size:16px}
 .dx-flag.warn .dx-ic{background:var(--dx-warn-bg);color:var(--dx-warn)} .dx-flag.info .dx-ic{background:var(--dx-accent-weak);color:var(--dx-accent-ink)}
 .dx-flag.good .dx-ic{background:var(--dx-good-bg);color:var(--dx-good)}
-.dx-flag .dx-b b{font-size:13.5px;font-weight:680;display:block;color:var(--dx-ink)}
-.dx-flag .dx-b span{font-size:12.5px;color:var(--dx-ink-2);line-height:1.45}
+.dx-flag .dx-b > b{font-size:13.5px;font-weight:680;display:block;color:var(--dx-ink);margin-bottom:2px}
+.dx-flag .dx-b span{font-size:12.5px;color:var(--dx-ink-2);line-height:1.5}
+.dx-flag .dx-b span b{font-weight:650;color:var(--dx-ink)}
 .dx-flag .dx-cta{font-size:12px;font-weight:650;color:var(--dx-accent-ink);white-space:nowrap;
   border:1px solid #CDE9EE;background:var(--dx-accent-weak);padding:6px 10px;border-radius:8px;flex:none}
 .dx-flaglegend{display:flex;gap:16px;margin-top:12px;font-size:11.5px;color:var(--dx-muted);flex-wrap:wrap}
