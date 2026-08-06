@@ -430,8 +430,8 @@ class InferenceService:
                     qrs_abn = float(probs[1])
                     t_abn = float(probs[2])
                     
-                    # Determine basic beat label from abnormal morphology
-                    is_abnormal = (p_abn > 0.90) or (qrs_abn > 0.775) or (t_abn > 0.775)
+                    # Determine basic beat label from abnormal morphology (v1-optimal thresholds)
+                    is_abnormal = (p_abn > 0.80) or (qrs_abn > 0.95) or (t_abn > 0.95)
                     beat_label = "Abnormal" if is_abnormal else "Normal"
                     beat_conf = float(max(p_abn, qrs_abn, t_abn)) if is_abnormal else float(1.0 - max(p_abn, qrs_abn, t_abn))
                     

@@ -124,7 +124,7 @@ class MorphologyService:
         p_abn_max = float(np.max(p_probs))
         t_abn_max = float(np.max(t_probs))
         
-        qrs_thr = self.thresholds.get("QRS_THR", 0.775)
+        qrs_thr = self.thresholds.get("QRS_THR", 0.95)
         qrs_abn_count = int(np.sum(qrs_probs > qrs_thr))
         qrs_abn_ratio = float(qrs_abn_count / len(rpeaks)) if len(rpeaks) > 0 else 0.0
         
