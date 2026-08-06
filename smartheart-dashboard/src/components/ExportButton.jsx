@@ -792,7 +792,12 @@ const ExportButton = ({
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(5.5);
       doc.setTextColor(245, 158, 11); // orange-500
-      doc.text('T-Wave (5D) & B_Count', rightX, y + 45);
+      doc.text('T-Wave (5D)', rightX, y + 45);
+      // Global Beat Stat (B_Count) — right-aligned on this header line, inside the card
+      const bCountVal = lf.morphology_features[0] || 0.0;
+      doc.setFontSize(5.5);
+      doc.setTextColor(99, 102, 241); // indigo
+      doc.text(`B_Count: ${Math.round(bCountVal)}`, pageW - margin - 6, y + 45, { align: 'right' });
       const tNames = ['T_max', 'T_mean', 'T_top3', 'T_cnt', 'T_ratio'];
       tNames.forEach((name, i) => {
         const val = lf.morphology_features[11 + i] || 0.0;
@@ -813,20 +818,6 @@ const ExportButton = ({
         doc.setTextColor(15, 23, 42);
         doc.text(formatted, cellX + 19.8, y + 50.0, { align: 'right' });
       });
-
-      // Draw Global Beat Stat (B_Count) cell in the empty space
-      const bCountVal = lf.morphology_features[0] || 0.0;
-      doc.setFillColor(243, 244, 246);
-      doc.roundedRect(rightX + 115, y + 46.5, 15, 4.5, 0.5, 0.5, 'F');
-      doc.setDrawColor(209, 213, 219);
-      doc.roundedRect(rightX + 115, y + 46.5, 15, 4.5, 0.5, 0.5, 'D');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(4.5);
-      doc.setTextColor(107, 114, 128);
-      doc.text('B_Count', rightX + 116.2, y + 50.0);
-      doc.setFontSize(5.8);
-      doc.setTextColor(99, 102, 241);
-      doc.text(Math.round(bCountVal).toString(), rightX + 128.8, y + 50.0, { align: 'right' });
 
       // Horizontal separator inside Late Fusion card
       doc.setDrawColor(226, 232, 240);
