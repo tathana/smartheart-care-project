@@ -22,7 +22,7 @@ EXPECTED_ARTIFACT_HASHES = {
     "fusion_checkpoint_manifest": "c95e637db19d2a8f2d83de15be2d242479d9153e2ef0ea21a1977d5e722ca040",
     "fusion_feature_schema": "40afe1d362d9d007a1dfedc4ac305fbf0e2073bfb4c82a310e7e740d405908a0",
     "morphology_checkpoint": "5f0256ef0877cbeea5fa8238347aa0a00be40447499caa6dcf10b21544ff8b81",
-    "morphology_thresholds": "39a382b1c3937ea730d858264f9ff3d0c669f5629d9b96abe1f395995fa8f913",
+    "morphology_thresholds": "b1b479b465fc03e9c917ad520a3a4f9324a8b24631d518ccf1f436a80fd8bcd3",
     "rhythm_calibration": "576189057e790dea12412913c63ab37908fdc642da88290ebb8f4a7e70a62aac",
     "rhythm_checkpoint": "9b8205335481e79e5ae3e2a15244276f9a75b261dc5f14a3d9d00da6e26d131e",
     "safety_gate": "bed0bf0423d5f98fd129609de051814efcf2f6bc9c68efe088110212f602566c",

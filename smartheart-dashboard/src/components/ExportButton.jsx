@@ -10,14 +10,14 @@ const ExportButton = ({
   probabilities,
   lateFusion,
   windowDetails,
-  avgHeartRate = '78.4',
-  durationSeconds = 30,
-  signalQuality = 'Excellent',
-  patientName = 'SmartHeart Test Patient',
-  patientEmail = 'patient@smartheart.local',
-  patientPhone = '0812345678',
-  patientGender = 'Unknown',
-  patientAge = 28
+  avgHeartRate = null,
+  durationSeconds = null,
+  signalQuality = null,
+  patientName = null,
+  patientEmail = null,
+  patientPhone = null,
+  patientGender = null,
+  patientAge = null
 }) => {
   const [exporting, setExporting] = useState(false);
 
@@ -98,17 +98,17 @@ const ExportButton = ({
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
       doc.setTextColor(15, 23, 42); // slate-900
-      doc.text(`Full Name: ${patientName || 'SmartHeart Test Patient'}`, margin + 6, y + 10.5);
-      
+      doc.text(`Full Name: ${patientName || 'N/A'}`, margin + 6, y + 10.5);
+
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(51, 65, 85); // slate-700
-      const displayAge = patientAge != null ? `${patientAge} yrs` : '28 yrs';
-      doc.text(`Age: ${displayAge}    |    Gender: ${patientGender || 'Unknown'}`, margin + 6, y + 16.5);
-      
+      const displayAge = patientAge != null ? `${patientAge} yrs` : 'N/A';
+      doc.text(`Age: ${displayAge}    |    Gender: ${patientGender || 'N/A'}`, margin + 6, y + 16.5);
+
       doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139); // slate-500
-      doc.text(`Contact: ${patientPhone || '0812345678'}  /  ${patientEmail || 'patient@smartheart.local'}`, margin + 6, y + 22.5);
+      doc.text(`Contact: ${patientPhone || 'N/A'}  /  ${patientEmail || 'N/A'}`, margin + 6, y + 22.5);
 
       // Vertical separator
       doc.setDrawColor(186, 230, 253); // sky-200
@@ -138,7 +138,7 @@ const ExportButton = ({
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
       doc.setTextColor(15, 23, 42);
-      doc.text(`${avgHeartRate} bpm`, 130, y + 15.5);
+      doc.text(avgHeartRate != null ? `${avgHeartRate} bpm` : 'N/A', 130, y + 15.5);
       
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
@@ -147,23 +147,25 @@ const ExportButton = ({
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
       doc.setTextColor(15, 23, 42);
-      doc.text(`${durationSeconds} sec`, 130, y + 20.5);
+      doc.text(durationSeconds != null ? `${durationSeconds} sec` : 'N/A', 130, y + 20.5);
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(100, 116, 139);
       doc.text('Quality:', 111, y + 25.5);
       
-      // Draw colored quality badge
+      // Draw colored quality badge (neutral grey when quality is unknown)
+      const qualityText = signalQuality || 'N/A';
       const isGoodQuality = ['Excellent', 'Good', 'Normal'].includes(signalQuality);
-      const qBg = isGoodQuality ? [209, 250, 229] : [254, 226, 226]; // green-100 / red-100
-      const qText = isGoodQuality ? [6, 95, 70] : [153, 27, 27]; // green-800 / red-800
+      const isUnknownQuality = !signalQuality;
+      const qBg = isUnknownQuality ? [226, 232, 240] : (isGoodQuality ? [209, 250, 229] : [254, 226, 226]); // slate-200 / green-100 / red-100
+      const qText = isUnknownQuality ? [71, 85, 105] : (isGoodQuality ? [6, 95, 70] : [153, 27, 27]); // slate-600 / green-800 / red-800
       doc.setFillColor(qBg[0], qBg[1], qBg[2]);
       doc.roundedRect(130, y + 22.5, 18, 4, 1, 1, 'F');
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7);
       doc.setTextColor(qText[0], qText[1], qText[2]);
-      doc.text(signalQuality, 139, y + 25.4, { align: 'center' });
+      doc.text(qualityText, 139, y + 25.4, { align: 'center' });
 
       y += 33;
 
@@ -274,9 +276,9 @@ const ExportButton = ({
       
       // Left Column Contents (Morphology) with threshold markers
       const morphItemsWithThreshold = [
-        { label: 'P Wave Abnormality (Atrial)',        val: beatMorphology?.p_abnormality_avg,   threshold: 0.90 },
-        { label: 'QRS Abnormality (Ventricular)',      val: beatMorphology?.qrs_abnormality_avg, threshold: 0.775 },
-        { label: 'T Wave Abnormality (Repolarization)',val: beatMorphology?.t_abnormality_avg,   threshold: 0.775 },
+        { label: 'P Wave Abnormality (Atrial)',        val: beatMorphology?.p_abnormality_avg,   threshold: 0.80 },
+        { label: 'QRS Abnormality (Ventricular)',      val: beatMorphology?.qrs_abnormality_avg, threshold: 0.95 },
+        { label: 'T Wave Abnormality (Repolarization)',val: beatMorphology?.t_abnormality_avg,   threshold: 0.95 },
       ];
       
       let leftY = y + 4;
@@ -633,11 +635,12 @@ const ExportButton = ({
       doc.text('Late Fusion & Decision Space', margin, y);
       y += 4;
 
+      // No fabricated split when late-fusion data is absent: all-zeros reads as "no data".
       const lf = lateFusion || {
-        rhythm_features: [0.5, 0.0, 0.0, 0.0],
+        rhythm_features: [0.0, 0.0, 0.0, 0.0],
         morphology_features: Array(16).fill(0.0),
-        rhythm_contribution: 0.50,
-        morphology_contribution: 0.50
+        rhythm_contribution: 0.0,
+        morphology_contribution: 0.0
       };
 
       const lfCardH = 76;

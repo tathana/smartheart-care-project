@@ -18,7 +18,7 @@ class MorphologyService:
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model = None
         self.is_loaded = False
-        self.thresholds = {"P_THR": 0.90, "QRS_THR": 0.775, "T_THR": 0.775}
+        self.thresholds = {"P_THR": 0.80, "QRS_THR": 0.95, "T_THR": 0.95}
         
     @classmethod
     def get_instance(cls):

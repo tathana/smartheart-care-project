@@ -261,9 +261,9 @@ const SessionDetail = () => {
                 probabilities={probabilities}
                 lateFusion={data.late_fusion}
                 windowDetails={window_details}
-                avgHeartRate={window_details?.length > 0 ? (window_details.reduce((acc, w) => acc + (w.rr_feature?.hr_avg || 0), 0) / window_details.length).toFixed(1) : '78.4'}
-                durationSeconds={window_details?.length > 0 ? window_details.length * 10 : 30}
-                signalQuality={pipeline_status?.signal_quality || 'Excellent'}
+                avgHeartRate={window_details?.length > 0 ? (window_details.reduce((acc, w) => acc + (w.rr_feature?.hr_avg || 0), 0) / window_details.length).toFixed(1) : null}
+                durationSeconds={window_details?.length > 0 ? window_details.length * 10 : null}
+                signalQuality={pipeline_status?.signal_quality || null}
                 patientName={data.patient_name}
                 patientEmail={data.patient_email}
                 patientPhone={data.patient_phone}

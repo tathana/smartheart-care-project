@@ -2,9 +2,9 @@ import React from 'react';
 import { pct, sumAbnormalBeats } from './explainUtils';
 
 const WAVES = [
-  { key: 'p_abnormality_avg', label: 'P Wave', sub: 'Atrial depolarization', thr: 0.90 },
-  { key: 'qrs_abnormality_avg', label: 'QRS', sub: 'Ventricular depolarization', thr: 0.775 },
-  { key: 't_abnormality_avg', label: 'T Wave', sub: 'Ventricular repolarization', thr: 0.775 },
+  { key: 'p_abnormality_avg', label: 'P Wave', sub: 'Atrial depolarization', thr: 0.80 },
+  { key: 'qrs_abnormality_avg', label: 'QRS', sub: 'Ventricular depolarization', thr: 0.95 },
+  { key: 't_abnormality_avg', label: 'T Wave', sub: 'Ventricular repolarization', thr: 0.95 },
 ];
 
 // Beat-level wave-shape abnormality (P/QRS/T) with the per-beat drill-down entry.

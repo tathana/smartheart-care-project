@@ -1,1 +1,1 @@
-{"P_optimal": 0.8, "QRS_optimal": 0.95, "T_optimal": 0.95}
+{"p_threshold": 0.8, "qrs_threshold": 0.95, "t_threshold": 0.95}
