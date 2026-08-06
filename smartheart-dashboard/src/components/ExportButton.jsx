@@ -566,21 +566,6 @@ const ExportButton = ({
       doc.line(128, y + 25, pageW - margin - 4, y + 25);
       doc.setLineDash([], 0);
 
-      // Stamp circle (official seal look)
-      const stampCx = pageW - margin - 12;
-      const stampCy = y + 37;
-      doc.setDrawColor(13, 148, 136); // teal-600
-      doc.setLineWidth(0.5);
-      doc.circle(stampCx, stampCy, 8, 'D');
-      doc.setLineWidth(0.25);
-      doc.circle(stampCx, stampCy, 6.5, 'D');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(4);
-      doc.setTextColor(13, 148, 136);
-      doc.text('VERIFIED', stampCx, stampCy - 0.5, { align: 'center' });
-      doc.setFontSize(3.5);
-      doc.text('SMARTHEART AI', stampCx, stampCy + 2.5, { align: 'center' });
-
       y += 52;
 
       // ── 11. MEDICAL DISCLAIMER (FIXED Warning Icon & Emojis) ────
@@ -614,17 +599,23 @@ const ExportButton = ({
       // ── PAGE 2: DETAILED ANALYSIS ─────────────────────────────
       doc.addPage();
       
-      // Page 2 Mini Header
+      // Page 2 Mini Header (two lines so the title never collides with Session ID)
       doc.setFillColor(15, 23, 42); // slate-900
       doc.rect(0, 0, pageW, 15, 'F');
+      // Line 1: brand title
       doc.setTextColor(255, 255, 255);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
-      doc.text('SmartHeart Clinical AI Report - Detailed Analysis & Windows Timeline', margin, 9.5);
-      doc.setTextColor(148, 163, 184); // slate-400
+      doc.text('SmartHeart Clinical AI Report', margin, 6.5);
+      // Line 2: page subtitle
       doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(148, 163, 184); // slate-400
+      doc.text('Detailed Analysis & Windows Timeline', margin, 11.5);
+      // Session ID: right-aligned, vertically centered in the bar
       doc.setFontSize(8);
-      doc.text(`Session ID: ${sessionId}`, pageW - margin, 9.5, { align: 'right' });
+      doc.setTextColor(203, 213, 225); // slate-300
+      doc.text(`Session ID: ${sessionId}`, pageW - margin, 9, { align: 'right' });
 
       y = 22;
 
