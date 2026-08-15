@@ -24,7 +24,7 @@ export default function SafetyGatePanel({ data }) {
         </span>
         {unc != null && (
           <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--dx-warn)', background: 'var(--dx-warn-bg)', border: '1px solid #F0DFB8', padding: '3px 8px', borderRadius: 6, marginLeft: 8 }}>
-            uncertainty {unc.toFixed(2)} · indicator only, not a gate
+            uncertainty <span className="dx-mono">{unc.toFixed(2)}</span> · indicator only, not a gate
             <InfoTip text="ความลังเลของ AI ต่อผลนี้ ค่าสูง = ก้ำกึ่ง ควรใช้วิจารณญาณเพิ่ม แต่ ‘ไม่ได้’ ทำให้ผลถูกปฏิเสธ (ตาม Notebook 17: มีแค่ 4 ด่านคุณภาพสัญญาณที่ปฏิเสธผลได้)" />
           </span>
         )}
@@ -41,7 +41,6 @@ export default function SafetyGatePanel({ data }) {
                   ? <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M18 6L6 18M6 6l12 12" /></svg>FAILED</>
                   : <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6L9 17l-5-5" /></svg>PASSED</>}
               </span>
-              <div className="dx-gbar"><i className={isFail ? 'fail' : 'pass'} style={{ width: isFail ? '30%' : '100%' }} /></div>
               <span className="dx-gnum">threshold {g.threshold}</span>
             </div>
           );

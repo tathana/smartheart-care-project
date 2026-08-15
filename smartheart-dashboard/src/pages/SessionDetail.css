@@ -44,7 +44,7 @@
 
 .session-id-large {
   color: var(--text-secondary);
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 1.1rem;
 }
 
@@ -716,7 +716,7 @@
   border-radius: 8px;
   border: 1.5px solid transparent;
   color: var(--text-primary);
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: 0.9rem;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -872,7 +872,7 @@
 
 .heatmap-cell-value {
   font-size: 0.65rem;
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 
@@ -880,7 +880,7 @@
   position: absolute;
   bottom: -22px;
   font-size: 0.55rem;
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   white-space: nowrap;
   pointer-events: none;

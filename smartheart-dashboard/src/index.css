@@ -1,6 +1,14 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+/* Inter carries no Thai glyphs, so Thai text would otherwise fall back to
+   whatever the OS provides (Leelawadee UI / Thonburi / Noto) and look like a
+   different typeface on every machine. Sarabun is loaded alongside it and sits
+   right after Inter in the stack: Latin stays Inter, Thai renders Sarabun. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700&display=swap');
 
 :root {
+  /* Typography — single source of truth for the whole dashboard. */
+  --font-sans: 'Inter', 'Sarabun', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, "Courier New", monospace;
+
   /* Premium Clinical LIGHT Theme - inspired by demo */
   --bg-primary: #F0F4F8;     /* Light gray-blue background */
   --bg-secondary: #FFFFFF;   /* Pure white for cards */
@@ -30,10 +38,16 @@
   box-sizing: border-box;
 }
 
+/* Form controls don't inherit the page font by default — without this, buttons
+   and inputs fall back to the browser's own face (Arial) next to Inter text. */
+button, input, select, textarea {
+  font-family: inherit;
+}
+
 body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }

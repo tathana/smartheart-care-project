@@ -54,19 +54,19 @@ export default function DoctorExplainSuite({ data, sessionId, primaryLabel, onFo
 
       <section className="dx-sec" id="dx-temporal">
         <div className="dx-sechead">
-          <span className="dx-n">04</span>
+          <span className="dx-n">03</span>
           <h3>Temporal Evidence</h3>
           <p>How the call held up over the recording, and the beat-to-beat rhythm signature.</p>
         </div>
         <div className="dx-grid2">
-          <WindowTrend data={data} onFocusWindow={focusWindow} />
+          <WindowTrend data={data} onFocusWindow={focusWindow} primaryLabel={primaryLabel} />
           <PoincarePlot beats={beats} />
         </div>
       </section>
 
       <section className="dx-sec" id="dx-composition">
         <div className="dx-sechead">
-          <span className="dx-n">05</span>
+          <span className="dx-n">04</span>
           <h3>Decision Composition &amp; Safety</h3>
           <p>What drove the call, the network's real output, and how the signal cleared the contract.</p>
         </div>

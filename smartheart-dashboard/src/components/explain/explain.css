@@ -12,16 +12,25 @@
   --dx-crit:#C62A2A; --dx-crit-bg:#FBE9E9;
   --dx-shadow:0 1px 2px rgba(16,27,44,.04),0 4px 16px rgba(16,27,44,.05);
   --dx-radius:14px; --dx-radius-sm:9px;
-  --dx-mono:ui-monospace,"SF Mono","Cascadia Code","Roboto Mono",Consolas,monospace;
+  /* one shared stack with the rest of the dashboard (index.css --font-mono) */
+  --dx-mono:var(--font-mono,ui-monospace,"SF Mono","Cascadia Code","Roboto Mono",Consolas,monospace);
   color:var(--dx-ink);
 }
-.dx-explain .dx-mono,.dx-explain .dx-tnum{font-variant-numeric:tabular-nums}
-.dx-explain .dx-mono{font-family:var(--dx-mono)}
+/* Typography rule for the whole suite: a number you can MEASURE (probability,
+   threshold, interval, count) is set in the body font, so it reads as part of the
+   sentence around it. A machine IDENTIFIER you compare character by character
+   (model version, contract, artefact SHA) stays monospaced — that is the only
+   use of --dx-mono.
+   Fixed-width figures go ONLY where numbers line up with each other (table rows,
+   axis ticks, the value column); a large standalone figure keeps proportional
+   digits, which set tighter at display sizes. */
+.dx-explain .dx-tdnum,.dx-explain .dx-pval,.dx-explain .dx-gnum,.dx-explain .dx-mc .dx-v,
+.dx-explain .dx-tip,.dx-explain svg text.dx-ax{font-variant-numeric:tabular-nums}
 
 /* section header */
 .dx-sec{margin-top:26px}
 .dx-sechead{display:flex;align-items:center;gap:10px;margin-bottom:13px;flex-wrap:wrap}
-.dx-sechead .dx-n{font-family:var(--dx-mono);font-size:11px;color:var(--dx-accent-ink);background:var(--dx-accent-weak);
+.dx-sechead .dx-n{font-size:11px;color:var(--dx-accent-ink);background:var(--dx-accent-weak);
   border:1px solid #CDE9EE;padding:2px 7px;border-radius:6px;font-weight:700}
 .dx-sechead h3{font-size:16.5px;font-weight:720;margin:0;letter-spacing:-.02em}
 .dx-sechead p{font-size:12.5px;color:var(--dx-muted);margin:0 0 0 auto;max-width:44ch;text-align:right}
@@ -55,7 +64,9 @@
 .dx-flag .dx-b > b{font-size:13.5px;font-weight:680;display:block;color:var(--dx-ink);margin-bottom:2px}
 .dx-flag .dx-b span{font-size:12.5px;color:var(--dx-ink-2);line-height:1.5}
 .dx-flag .dx-b span b{font-weight:650;color:var(--dx-ink)}
-.dx-flag .dx-cta{font-size:12px;font-weight:650;color:var(--dx-accent-ink);white-space:nowrap;
+/* scoped to the suite, not to .dx-flag, so standalone CTAs (e.g. "View all
+   beats" in the morphology panel) get the same chip instead of a bare button */
+.dx-explain .dx-cta{font-family:inherit;font-size:12px;font-weight:650;color:var(--dx-accent-ink);white-space:nowrap;
   border:1px solid #CDE9EE;background:var(--dx-accent-weak);padding:6px 10px;border-radius:8px;flex:none}
 .dx-flaglegend{display:flex;gap:16px;margin-top:12px;font-size:11.5px;color:var(--dx-muted);flex-wrap:wrap}
 .dx-flaglegend span{display:inline-flex;align-items:center;gap:6px}
@@ -69,7 +80,7 @@
 .dx-tnode:hover .dx-box{border-color:var(--dx-accent);background:#fff;box-shadow:var(--dx-shadow)}
 .dx-tnode.active .dx-box{border-color:var(--dx-accent);background:var(--dx-accent-weak)}
 .dx-tnode .dx-st{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--dx-muted)}
-.dx-tnode .dx-tv{font-family:var(--dx-mono);font-size:15px;font-weight:700;margin-top:6px;color:var(--dx-ink)}
+.dx-tnode .dx-tv{font-size:15px;font-weight:700;margin-top:6px;color:var(--dx-ink)}
 .dx-tnode .dx-tl{font-size:10.5px;color:var(--dx-ink-2);margin-top:2px}
 .dx-tnode .dx-arr{position:absolute;right:-8px;top:50%;transform:translateY(-50%);color:var(--dx-faint);z-index:2}
 .dx-tnode:last-child .dx-arr{display:none}
@@ -77,26 +88,34 @@
 .dx-plain{background:var(--dx-accent-weak);border:1px solid #CDE9EE;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:12.5px;color:#0a5b6b;line-height:1.55}
 .dx-plain b{color:#0a5b6b}
 .dx-tdgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.dx-tdnum{font-family:var(--dx-mono);font-size:12.5px;background:var(--dx-inset);border:1px solid var(--dx-line-2);border-radius:8px;padding:8px 11px;display:flex;justify-content:space-between;gap:10px}
+.dx-tdnum{font-size:12.5px;background:var(--dx-inset);border:1px solid var(--dx-line-2);border-radius:8px;padding:8px 11px;display:flex;justify-content:space-between;gap:10px}
 .dx-tdnum b{color:var(--dx-ink)} .dx-tdnum span{color:var(--dx-muted)}
 
 /* bars / probs */
-.dx-prow{display:grid;grid-template-columns:70px 1fr 96px;align-items:center;gap:10px;margin:9px 0}
+/* third column fits the widest value ("raw 100% · cal 100%") without wrapping */
+.dx-prow{display:grid;grid-template-columns:70px 1fr 126px;align-items:center;gap:10px;margin:9px 0}
 .dx-prow .dx-plab{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:7px}
 .dx-sw{width:10px;height:10px;border-radius:3px;flex:none}
-.dx-track{height:14px;border-radius:5px;background:var(--dx-inset);position:relative;overflow:hidden}
+.dx-track{height:14px;border-radius:5px;background:var(--dx-inset);position:relative}
 .dx-track > i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
-.dx-track > i.dx-raw{opacity:.32}
-.dx-pval{font-family:var(--dx-mono);font-size:12px;text-align:right;color:var(--dx-ink-2)}
+/* reference tick (raw output) on the bullet row */
+.dx-track > .dx-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--dx-ink);opacity:.55;border-radius:1px}
+.dx-pval{font-size:12px;text-align:right;color:var(--dx-ink-2);white-space:nowrap}
 .dx-pval b{color:var(--dx-ink)}
 .dx-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--dx-ink-2)}
 .dx-legend span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
 .dx-legend i{width:16px;height:3px;border-radius:2px;display:inline-block}
 
 /* ring */
-.dx-ringwrap{display:flex;align-items:center;gap:18px;margin-top:14px;flex-wrap:wrap}
-.dx-ringleg div{display:flex;align-items:center;gap:9px;font-size:12.5px;margin:5px 0;font-weight:600}
-.dx-ringleg i{width:11px;height:11px;border-radius:3px;flex:none}
+/* modality split: one shared baseline instead of two near-equal arcs */
+.dx-hero{display:flex;align-items:baseline;gap:8px;margin:16px 0 10px}
+.dx-hero b{font-size:30px;font-weight:730;letter-spacing:-.02em;line-height:1}
+.dx-hero span{font-size:13px;color:var(--dx-ink-2);font-weight:600}
+.dx-split{display:flex;gap:2px;height:14px}
+.dx-split > i{border-radius:4px;min-width:2px}
+.dx-splitlab{display:flex;gap:16px;flex-wrap:wrap;margin-top:9px;font-size:12.5px;color:var(--dx-ink-2);font-weight:600}
+.dx-splitlab span{display:inline-flex;align-items:center;gap:7px}
+.dx-splitlab i{width:11px;height:11px;border-radius:3px;flex:none}
 .dx-ringnote{font-size:11.5px;color:var(--dx-muted);margin-top:8px;line-height:1.45}
 .dx-srctag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;margin-left:6px}
 .dx-srctag.ablation{background:var(--dx-good-bg);color:var(--dx-good)}
@@ -108,11 +127,9 @@
 .dx-gate .dx-gname{font-size:13px;font-weight:640;display:flex;align-items:center;gap:8px}
 .dx-gstat{font-size:11px;font-weight:750;display:flex;align-items:center;gap:5px}
 .dx-gstat.pass{color:var(--dx-good)} .dx-gstat.fail{color:var(--dx-crit)}
-.dx-gbar{grid-column:1/-1;height:9px;border-radius:5px;background:var(--dx-inset);position:relative;margin-top:2px}
-.dx-gbar > i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;opacity:.85}
-.dx-gbar > i.pass{background:var(--dx-good)} .dx-gbar > i.fail{background:var(--dx-crit)}
-.dx-gbar > .dx-thr{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--dx-ink);opacity:.5}
-.dx-gnum{grid-column:1/-1;text-align:right;font-family:var(--dx-mono);font-size:11.5px;color:var(--dx-muted);margin-top:2px}
+/* No bar here on purpose: the API reports pass/fail per gate, not a measured
+   value, so a bar would encode nothing while looking quantitative. */
+.dx-gnum{grid-column:1/-1;text-align:right;font-size:11.5px;color:var(--dx-muted);margin-top:2px}
 
 /* model card */
 .dx-modelcard{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--dx-line);border:1px solid var(--dx-line);border-radius:var(--dx-radius);overflow:hidden}
@@ -127,8 +144,8 @@
 .dx-chart{position:relative}
 .dx-chart svg .dx-gridln{stroke:var(--dx-line-2);stroke-width:1}
 .dx-chart svg .dx-axln{stroke:var(--dx-line);stroke-width:1}
-.dx-chart svg text.dx-ax{fill:var(--dx-muted);font-size:10px;font-family:var(--dx-mono)}
-.dx-tip{position:absolute;pointer-events:none;background:#0E1B2C;color:#fff;font-size:11.5px;border-radius:8px;padding:8px 10px;opacity:0;transition:opacity .1s;z-index:20;white-space:nowrap;font-family:var(--dx-mono);box-shadow:0 8px 30px rgba(16,27,44,.18)}
+.dx-chart svg text.dx-ax{fill:var(--dx-muted);font-size:10px}
+.dx-tip{position:absolute;pointer-events:none;background:#0E1B2C;color:#fff;font-size:11.5px;border-radius:8px;padding:8px 10px;opacity:0;transition:opacity .1s;z-index:20;white-space:nowrap;box-shadow:0 8px 30px rgba(16,27,44,.18)}
 .dx-tip .dx-k{display:flex;justify-content:space-between;gap:14px}
 .dx-tip .dx-k em{font-style:normal;color:#9FB3CC}
 .dx-hl{outline:2px solid var(--dx-accent);outline-offset:3px;border-radius:var(--dx-radius);transition:outline .2s}

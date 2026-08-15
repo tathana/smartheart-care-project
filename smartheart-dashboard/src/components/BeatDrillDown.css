@@ -139,7 +139,7 @@
 }
 
 .beat-time {
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
   font-size: 0.85rem;
 }
@@ -341,7 +341,7 @@
 .prob-bar-fill.rhythm-pvc { background: #F59E0B; }
 
 .prob-pct-text {
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   font-size: 0.9rem;
   color: var(--text-primary);

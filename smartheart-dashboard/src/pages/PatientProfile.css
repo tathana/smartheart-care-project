@@ -391,7 +391,7 @@
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-primary);
-  font-family: 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 
 /* Status badges */

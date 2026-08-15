@@ -15,6 +15,10 @@ export default function SmartFlags({ data, primaryLabel, onFocusWindow, scrollTo
   const disagree = disagreeingWindows(data?.window_details, primaryLabel);
   const abnormal = sumAbnormalBeats(data?.window_details);
 
+  // Below this top1−top2 gap the call is treated as borderline (same number is
+  // quoted in the flag text, so the two never drift apart).
+  const BORDERLINE_MARGIN = 0.35;
+
   const entries = Object.entries(cal).sort((a, b) => b[1] - a[1]);
   const [topLabel, topVal] = entries[0] || [primaryLabel, 0];
   const [secondLabel, secondVal] = entries[1] || ['—', 0];
@@ -25,12 +29,12 @@ export default function SmartFlags({ data, primaryLabel, onFocusWindow, scrollTo
 
   // 1. decisiveness
   if (margin != null) {
-    const borderline = margin < 0.35;
+    const borderline = margin < BORDERLINE_MARGIN;
     flags.push({
       sev: borderline ? 'warn' : 'good',
       icon: borderline ? '⚠' : '✓',
       title: borderline ? 'Borderline call — not clear-cut' : 'Confident, well-separated call',
-      body: <>{topLabel} <b>{pct(topVal)}</b> vs {secondLabel} <b>{pct(secondVal)}</b> (margin <b>{margin.toFixed(2)}</b>{uncertainty != null ? <>, uncertainty <b>{uncertainty.toFixed(2)}</b></> : null}). {borderline ? 'Confident calls usually exceed a 0.5 margin — verify.' : ''}</>,
+      body: <>{topLabel} <b>{pct(topVal)}</b> vs {secondLabel} <b>{pct(secondVal)}</b> (margin <b>{margin.toFixed(2)}</b>{uncertainty != null ? <>, uncertainty <b>{uncertainty.toFixed(2)}</b></> : null}). {borderline ? `Confident calls usually clear a ${BORDERLINE_MARGIN.toFixed(2)} margin — verify.` : ''}</>,
     });
   }
 

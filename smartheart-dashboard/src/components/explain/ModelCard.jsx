@@ -18,7 +18,7 @@ export default function ModelCard({ data }) {
   return (
     <section className="dx-sec" id="dx-model">
       <div className="dx-sechead">
-        <span className="dx-n">07</span>
+        <span className="dx-n">06</span>
         <h3>AI Provenance <InfoTip text="รหัสและเวอร์ชันของโมเดล/สัญญาที่ผลิตผลนี้ ไว้ตรวจสอบย้อนกลับและอ้างอิงในรายงาน — หมอไม่จำเป็นต้องอ่านรายละเอียด แค่รู้ว่าทุกผลระบุที่มาได้" /></h3>
         <p>Exactly which model, contract and gate produced this result.</p>
       </div>

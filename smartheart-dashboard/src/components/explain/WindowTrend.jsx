@@ -3,7 +3,7 @@ import { CLASS_ORDER, CLASS_META } from './explainUtils';
 
 // Per-window calibrated probability of each class across the whole session.
 // Hover to inspect a window; click to jump the ECG viewer there.
-export default function WindowTrend({ data, onFocusWindow }) {
+export default function WindowTrend({ data, onFocusWindow, primaryLabel }) {
   const svgRef = useRef(null);
   const [hover, setHover] = useState(null);
 
@@ -31,11 +31,32 @@ export default function WindowTrend({ data, onFocusWindow }) {
     );
   }
 
-  const W = 520, H = 220, PL = 32, PR = 12, PT = 12, PB = 24;
+  // PR leaves room for the end-of-line labels: identity must not rest on hue alone
+  // (PVC/PAC sit only ΔE 6.6 apart for deuteranopes).
+  const W = 520, H = 220, PL = 32, PR = 62, PT = 12, PB = 24;
   const iw = W - PL - PR, ih = H - PT - PB;
   const n = points.length;
   const xs = (i) => PL + iw * (i / (n - 1));
   const ys = (v) => PT + ih * (1 - v);
+
+  // Emphasis follows the session's own verdict, not a hard-coded class.
+  const emphasized = CLASS_ORDER.includes(primaryLabel) ? primaryLabel : null;
+  const drawOrder = [...CLASS_ORDER].sort((a, b) => (a === emphasized ? 1 : 0) - (b === emphasized ? 1 : 0));
+
+  // End-of-line labels, pushed apart so near-equal series stay readable.
+  const last = points[points.length - 1];
+  const endLabels = CLASS_ORDER.map((c) => ({ c, y: ys(last[c]) })).sort((a, b) => a.y - b.y);
+  const MIN_GAP = 11, TOP = PT + 4, BOTTOM = PT + ih;
+  // push down from the top, then back up from the bottom — a single uniform shift
+  // would drag well-separated labels off the plot with the crowded ones.
+  for (let i = 1; i < endLabels.length; i++) {
+    endLabels[i].y = Math.max(endLabels[i].y, endLabels[i - 1].y + MIN_GAP);
+  }
+  endLabels[endLabels.length - 1].y = Math.min(endLabels[endLabels.length - 1].y, BOTTOM);
+  for (let i = endLabels.length - 2; i >= 0; i--) {
+    endLabels[i].y = Math.min(endLabels[i].y, endLabels[i + 1].y - MIN_GAP);
+  }
+  endLabels.forEach((l) => { l.y = Math.max(TOP, l.y); });
 
   const onMove = (e) => {
     const bb = svgRef.current.getBoundingClientRect();
@@ -63,11 +84,18 @@ export default function WindowTrend({ data, onFocusWindow }) {
           {[1, Math.ceil(n / 3), Math.ceil((2 * n) / 3), n].map((t) => (
             <text key={t} className="dx-ax" x={xs(t - 1)} y={H - 8} textAnchor="middle">{t}</text>
           ))}
-          {['Normal', 'PVC', 'PAC', 'AF'].map((c) => {
-            const emphasize = c === 'AF';
+          {drawOrder.map((c) => {
+            const emphasize = c === emphasized;
             const d = points.map((p, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)} ${ys(p[c]).toFixed(1)}`).join(' ');
-            return <path key={c} d={d} fill="none" stroke={CLASS_META[c].color} strokeWidth={emphasize ? 2.6 : 1.5} strokeLinejoin="round" strokeLinecap="round" opacity={emphasize ? 1 : 0.9} />;
+            return <path key={c} d={d} fill="none" stroke={CLASS_META[c].color} strokeWidth={emphasize ? 2.6 : 1.5} strokeLinejoin="round" strokeLinecap="round" opacity={emphasize ? 1 : 0.85} />;
           })}
+          {endLabels.map(({ c, y }) => (
+            <g key={`lbl-${c}`}>
+              <circle cx={xs(n - 1) + 8} cy={y} r="3" fill={CLASS_META[c].color} />
+              <text className="dx-ax" x={xs(n - 1) + 14} y={y + 3.5}
+                style={c === emphasized ? { fill: 'var(--dx-ink)', fontWeight: 700 } : null}>{c}</text>
+            </g>
+          ))}
           {hover != null && (
             <line x1={xs(hover)} x2={xs(hover)} y1={PT} y2={PT + ih} stroke="var(--dx-muted)" strokeWidth="1" strokeDasharray="3 3" />
           )}

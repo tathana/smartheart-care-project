@@ -47,13 +47,15 @@ export function sumAbnormalBeats(windowDetails) {
   return (windowDetails || []).reduce((a, w) => a + (Number(w.abnormal_beat_count) || 0), 0);
 }
 
-// Map a window (1-based index) to an approximate downsampled sample index the
-// ECGViewer can focus on. originalCount = original_sample_count (full-res),
-// windowSeconds default 10, sourceFs the original device rate.
+// The signal endpoint returns the whole session as a fixed-size downsample
+// (signal_service.py: target_points = 3000), and ECGViewer's focusSampleIndex
+// lives in THAT space — not in raw device samples.
+export const ECG_PREVIEW_POINTS = 3000;
+
+// Map a window (1-based index) to the downsampled sample index the ECGViewer
+// can focus on: the middle of that window, as a fraction of the session.
 export function windowToFocusSample(windowIndex, data) {
-  const original = data?.original_sample_count || 37504;
   const totalWindows = (data?.window_details?.length) || 30;
-  // middle of the window in original samples, then rely on ECGViewer's own scaling.
   const frac = (windowIndex - 0.5) / totalWindows;
-  return Math.floor(frac * original);
+  return Math.floor(frac * ECG_PREVIEW_POINTS);
 }

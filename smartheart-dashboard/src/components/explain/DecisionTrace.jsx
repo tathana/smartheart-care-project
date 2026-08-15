@@ -69,7 +69,7 @@ export default function DecisionTrace({ data, primaryLabel, beatCount }) {
   return (
     <section className="dx-sec" id="dx-trace">
       <div className="dx-sechead">
-        <span className="dx-n">03</span>
+        <span className="dx-n">02</span>
         <h3>Decision Trace <InfoTip text="ที่มาของการตัดสินใจครบทุกขั้น ตั้งแต่สัญญาณดิบจนถึงผลสุดท้าย — คลิกแต่ละขั้นเพื่อดูตัวเลขจริงของขั้นนั้น" /></h3>
         <p>Every stage from raw signal to final label — click any node to see the real numbers behind it.</p>
       </div>

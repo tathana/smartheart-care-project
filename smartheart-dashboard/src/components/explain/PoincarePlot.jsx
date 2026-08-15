@@ -32,10 +32,16 @@ export default function PoincarePlot({ beats }) {
     return { rr: rrArr, pairs: prs, sd1: s1 * 1000, sd2: s2 * 1000 };
   }, [beats]);
 
-  const W = 480, H = 240, pad = 34;
+  const W = 480, H = 280, pad = 42;
   const size = Math.min(W, H) - 2 * pad;
   const lo = 0.35, hi = 1.35;
-  const sx = (v) => pad + ((v - lo) / (hi - lo)) * size;
+  // Axis ticks in seconds (the plotting domain), labelled in ms to match the
+  // axis titles and the tooltip.
+  const TICKS = [0.5, 0.75, 1.0, 1.25];
+  // Both axes share one scale (a Poincaré plot must stay square), so the plot
+  // area is a square centred in the wider viewBox instead of hugging the left.
+  const x0 = (W - size) / 2;
+  const sx = (v) => x0 + ((v - lo) / (hi - lo)) * size;
   const sy = (v) => (H - pad) - ((v - lo) / (hi - lo)) * size;
 
   return (
@@ -50,15 +56,27 @@ export default function PoincarePlot({ beats }) {
         <>
           <div className="dx-chart">
             <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Poincaré plot">
-              <line className="dx-axln" x1={pad} y1={H - pad} x2={W - pad} y2={H - pad} />
-              <line className="dx-axln" x1={pad} y1={pad} x2={pad} y2={H - pad} />
+              <line className="dx-axln" x1={x0} y1={H - pad} x2={x0 + size} y2={H - pad} />
+              <line className="dx-axln" x1={x0} y1={pad} x2={x0} y2={H - pad} />
               <line x1={sx(lo)} y1={sy(lo)} x2={sx(1.15)} y2={sy(1.15)} stroke="var(--dx-muted)" strokeDasharray="4 4" strokeWidth="1" opacity="0.5" />
-              {pairs.map((p, i) => (
-                <circle key={i} cx={sx(p[0]).toFixed(1)} cy={sy(p[1]).toFixed(1)} r="3.2" fill="var(--dx-c-af)" opacity="0.42"
-                  onMouseEnter={() => setHover({ x: sx(p[0]), y: sy(p[1]), a: p[0], b: p[1] })} onMouseLeave={() => setHover(null)} />
+              {TICKS.map((t) => (
+                <g key={t}>
+                  <line className="dx-axln" x1={sx(t)} x2={sx(t)} y1={H - pad} y2={H - pad + 4} />
+                  <text className="dx-ax" x={sx(t)} y={H - pad + 14} textAnchor="middle">{t * 1000}</text>
+                  <line className="dx-axln" x1={x0 - 4} x2={x0} y1={sy(t)} y2={sy(t)} />
+                  <text className="dx-ax" x={x0 - 7} y={sy(t) + 3} textAnchor="end">{t * 1000}</text>
+                </g>
               ))}
-              <text className="dx-ax" x={W / 2} y={H - 8} textAnchor="middle">R-R n (ms)</text>
-              <text className="dx-ax" x={12} y={H / 2} textAnchor="middle" transform={`rotate(-90 12 ${H / 2})`}>R-R n+1 (ms)</text>
+              {pairs.map((p, i) => (
+                // visible dot stays small; a transparent disc gives it a hit area
+                // you can actually land on without pixel-hunting.
+                <g key={i} onMouseEnter={() => setHover({ x: sx(p[0]), y: sy(p[1]), a: p[0], b: p[1] })} onMouseLeave={() => setHover(null)}>
+                  <circle cx={sx(p[0]).toFixed(1)} cy={sy(p[1]).toFixed(1)} r="3.2" fill="var(--dx-c-af)" opacity="0.42" />
+                  <circle cx={sx(p[0]).toFixed(1)} cy={sy(p[1]).toFixed(1)} r="9" fill="transparent" />
+                </g>
+              ))}
+              <text className="dx-ax" x={x0 + size / 2} y={H - 8} textAnchor="middle">R-R n (ms)</text>
+              <text className="dx-ax" x={x0 - 40} y={H / 2} textAnchor="middle" transform={`rotate(-90 ${x0 - 40} ${H / 2})`}>R-R n+1 (ms)</text>
             </svg>
             {hover && (
               <div className="dx-tip" style={{ opacity: 1, left: `${(hover.x / W) * 100}%`, top: `${(hover.y / H) * 100}%` }}>

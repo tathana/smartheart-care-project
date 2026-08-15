@@ -16,7 +16,7 @@ export default function MorphologyPanel({ data, onViewBeats }) {
   return (
     <section className="dx-sec" id="dx-morph">
       <div className="dx-sechead">
-        <span className="dx-n">06</span>
+        <span className="dx-n">05</span>
         <h3>Beat-level Morphology</h3>
         <p>Wave-shape abnormality from the per-beat model — near-normal here confirms a rhythm-based call.</p>
       </div>
