@@ -45,8 +45,22 @@ export default function Login() {
       window.location.reload();
     } catch (err) {
       console.error('Login error:', err);
-      const msg = err.message || err.response?.data?.detail || 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง';
-      setError(typeof msg === 'string' ? msg : JSON.stringify(msg));
+      // axios always sets err.message ("Request failed with status code 401"), so
+      // reading it first buried every intended message under that technical text.
+      // Inspect the response first, then the transport, and only then our own
+      // thrown Error (the role-mismatch check above).
+      let msg;
+      if (err.response) {
+        const detail = err.response.data?.detail;
+        msg = err.response.status === 401
+          ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง'
+          : (typeof detail === 'string' && detail) || 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+      } else if (err.isAxiosError) {
+        msg = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง';
+      } else {
+        msg = err.message || 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+      }
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -98,6 +112,7 @@ export default function Login() {
               <input
                 id="email"
                 type="email"
+                autoComplete="username"
                 placeholder={activeRole === 'role_doctor' ? 'doctor@smartheart.local' : 'caregiver@smartheart.local'}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -113,6 +128,7 @@ export default function Login() {
               <input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -131,10 +147,15 @@ export default function Login() {
             ยังไม่มีบัญชีใช้งาน? <Link to="/register" style={{ color: 'var(--accent-blue)', fontWeight: '600', textDecoration: 'none' }}>สมัครใช้งานที่นี่</Link>
           </p>
           <span>สิทธิ์การเข้าถึงระบบ: แพทย์ (Doctor), ผู้ดูแล (Caregiver)</span>
-          <p style={{ marginTop: '8px' }}>
-            ทดสอบระบบใช้งาน: <br />
-            <strong>{activeRole === 'role_doctor' ? 'doctor@smartheart.local' : 'caregiver@smartheart.local'}</strong> / <strong>password123</strong>
-          </p>
+          {/* Demo credentials are a development convenience only. import.meta.env.DEV
+              is false in every production build, so the deployed site never prints a
+              working password. */}
+          {import.meta.env.DEV && (
+            <p style={{ marginTop: '8px' }}>
+              ทดสอบระบบใช้งาน: <br />
+              <strong>{activeRole === 'role_doctor' ? 'doctor@smartheart.local' : 'caregiver@smartheart.local'}</strong> / <strong>password123</strong>
+            </p>
+          )}
         </div>
       </div>
     </div>

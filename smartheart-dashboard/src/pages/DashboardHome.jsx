@@ -141,6 +141,7 @@ export default function DashboardHome() {
   const [filter, setFilter] = useState('All'); // All, Normal, Abnormal, Refused
   const [sort, setSort] = useState('Name A-Z'); // Name A-Z, Name Z-A, Last Measured, Session Count
   const [lastRefresh, setLastRefresh] = useState(new Date());
+  const [loadError, setLoadError] = useState(''); // '' | 'server' | 'network'
 
   const navigate = useNavigate();
   const userRole = localStorage.getItem('smartheart_role') || 'role_doctor';
@@ -160,9 +161,14 @@ export default function DashboardHome() {
     try {
       const data = await getPatients();
       setPatients(Array.isArray(data) ? data : []);
+      setLoadError('');
       setLastRefresh(new Date());
     } catch (err) {
+      // Swallowing this used to leave the page showing "no patients have shared
+      // access with you yet" whenever the request failed — an outage reading as an
+      // empty result. The last good list is kept on screen and flagged as stale.
       console.error('Error fetching patients list:', err);
+      setLoadError(err.response ? 'server' : 'network');
     } finally {
       setLoading(false);
     }
@@ -344,8 +350,30 @@ export default function DashboardHome() {
         </div>
       </div>
 
+      {/* Load failure — distinct from "there is nothing here" */}
+      {loadError && (
+        <div className="load-error-banner">
+          <AlertCircle size={20} />
+          <div>
+            <strong>{isCaregiver ? 'โหลดข้อมูลไม่สำเร็จ' : 'Could not load patients'}</strong>
+            <span>
+              {loadError === 'network'
+                ? (isCaregiver
+                    ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ระบบกำลังลองใหม่อัตโนมัติทุก 10 วินาที'
+                    : 'Cannot reach the server. Retrying automatically every 10 seconds.')
+                : (isCaregiver
+                    ? 'เซิร์ฟเวอร์ตอบกลับผิดพลาด ระบบกำลังลองใหม่อัตโนมัติทุก 10 วินาที'
+                    : 'The server returned an error. Retrying automatically every 10 seconds.')}
+              {patients.length > 0 && (isCaregiver
+                ? ' รายชื่อด้านล่างเป็นข้อมูลล่าสุดที่โหลดสำเร็จ'
+                : ' The list below is the last data loaded successfully.')}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Patients Grid */}
-      {filteredPatients.length === 0 ? (
+      {filteredPatients.length === 0 && !loadError ? (
         <div className="empty-state">
           <Users size={48} className="empty-icon" />
           <h3>{isCaregiver ? 'ไม่พบข้อมูลผู้สูงอายุ' : 'No Patients Found'}</h3>

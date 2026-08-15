@@ -42,7 +42,7 @@ const BeatDrillDown = ({ sessionId, selectedWindow, selectedWindowInfo, onBeatCl
                 : 'Beat-Level Morphology Analysis'}
             </h3>
           </div>
-          <button className="close-btn" onClick={onClose}><X size={20} /></button>
+          <button className="close-btn" onClick={onClose} aria-label="Close beat drill-down" title="Close"><X size={20} /></button>
         </div>
 
         {loading && <div className="beat-loading">Loading data...</div>}

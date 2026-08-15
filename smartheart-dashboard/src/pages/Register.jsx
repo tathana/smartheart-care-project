@@ -94,6 +94,7 @@ export default function Register() {
               <input
                 id="fullName"
                 type="text"
+                autoComplete="name"
                 placeholder="Dr. John Doe"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -109,6 +110,7 @@ export default function Register() {
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
                 placeholder="doctor@hospital.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -124,6 +126,7 @@ export default function Register() {
               <input
                 id="phone"
                 type="tel"
+                autoComplete="tel"
                 placeholder="0812345678"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -155,6 +158,8 @@ export default function Register() {
               <input
                 id="password"
                 type="password"
+                autoComplete="new-password"
+                minLength={6}
                 placeholder="At least 6 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -170,6 +175,8 @@ export default function Register() {
               <input
                 id="confirmPassword"
                 type="password"
+                autoComplete="new-password"
+                minLength={6}
                 placeholder="Repeat password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

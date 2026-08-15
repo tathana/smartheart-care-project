@@ -443,6 +443,21 @@
 .badge-unknown  { background: #F1F5F9; color: var(--text-secondary);  border: 1px solid #E2E8F0; }
 
 /* ── Empty State ── */
+/* A failed fetch is reported as a failure, never as an empty result. */
+.load-error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  background: rgba(220, 38, 38, 0.05);
+  border: 1px solid rgba(220, 38, 38, 0.2);
+  border-radius: 12px;
+  color: #B91C1C;
+}
+.load-error-banner strong { display: block; font-size: 0.9rem; margin-bottom: 2px; }
+.load-error-banner span   { font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; }
+
 .empty-state {
   display: flex;
   flex-direction: column;
