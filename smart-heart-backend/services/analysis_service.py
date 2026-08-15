@@ -23,6 +23,61 @@ class AnalysisService:
     Bridges the gap between Database ORM and Pydantic API Contracts.
     """
 
+    SAFETY_GATE_IDS = ("flatline", "mobile_sqi", "beats_count", "stability")
+
+    @staticmethod
+    def _reconstruct_safety_gates(db: Session, session, windows) -> tuple[list, list]:
+        """Re-evaluate the safety gates whose inputs are still stored.
+
+        Sessions written before the structured safety audit have an empty
+        failed-gates list even though they were refused, and the dashboard used
+        to render that as "all four passed" on a refused result. Rather than
+        guess, re-run the contract on the inputs the database still holds and
+        report exactly which gates that covers.
+
+        `flatline` is never reconstructed: it needs the raw waveform, which this
+        read path deliberately does not load.
+
+        Returns (failed_gate_ids, evaluated_gate_ids).
+        """
+        from sqlalchemy import func
+        from database.models import EcgBeat, WindowMorphologyFeature
+        from services.safety_gate_service import SafetyGateService
+
+        try:
+            config, _ = SafetyGateService.load_config()
+            thresholds = config["thresholds"]
+        except Exception:
+            logger.warning("Safety gate artifact unreadable; skipping gate reconstruction")
+            return [], []
+
+        failed, evaluated = [], []
+
+        # mobile_sqi — stored on the session at upload time.
+        if session.reliability_score is not None:
+            evaluated.append("mobile_sqi")
+            if float(session.reliability_score) < float(thresholds["mobile_sqi_min"]):
+                failed.append("mobile_sqi")
+
+        window_ids = [w.window_id for w in windows]
+        if window_ids:
+            beats_count = db.query(func.count(EcgBeat.beat_id)).filter(
+                EcgBeat.window_id.in_(window_ids)
+            ).scalar() or 0
+            evaluated.append("beats_count")
+            if int(beats_count) < int(thresholds["beats_count_min"]):
+                failed.append("beats_count")
+
+            stability = db.query(func.avg(WindowMorphologyFeature.morphology_stability)).filter(
+                WindowMorphologyFeature.window_id.in_(window_ids)
+            ).scalar()
+            if stability is not None:
+                evaluated.append("stability")
+                if float(stability) < float(thresholds["stability_min"]):
+                    failed.append("stability")
+
+        return failed, evaluated
+
     @staticmethod
     def get_analysis_by_session_id(
         db: Session, session_id: str, viewer_role: str = "role_patient"
@@ -159,6 +214,17 @@ class AnalysisService:
             failed_safety_gates = []
         safety_decision = "REFUSED" if safety_gate == "Failed" else "PASSED"
 
+        # A refused session with no recorded audit predates the structured gate
+        # contract. Reconstruct what the stored inputs can still prove instead of
+        # letting the consumer infer "not listed as failed" == "passed".
+        safety_gates_evaluated = list(AnalysisService.SAFETY_GATE_IDS)
+        safety_gates_source = "recorded"
+        if safety_gate == "Failed" and not failed_safety_gates and not session_result.safety_gate_version:
+            failed_safety_gates, safety_gates_evaluated = AnalysisService._reconstruct_safety_gates(
+                db, session, windows
+            )
+            safety_gates_source = "derived" if safety_gates_evaluated else "unavailable"
+
         from services.decision_service import DecisionService
         session_calibrated_probabilities = {
             "normal": probabilities_obj.calibrated.normal_prob_cal,
@@ -280,6 +346,8 @@ class AnalysisService:
                 safety_gate=safety_gate,
                 safety_gate_version=session_result.safety_gate_version,
                 failed_safety_gates=failed_safety_gates,
+                safety_gates_evaluated=safety_gates_evaluated,
+                safety_gates_source=safety_gates_source,
                 safety_warnings=safety_warnings,
             ),
             # Beat-level AI morphology is an inference output, so it is withheld on

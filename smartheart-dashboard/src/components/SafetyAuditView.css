@@ -27,18 +27,28 @@
 }
 .sav-gate-row--passed { background: rgba(34,197,94,0.05); border: 1px solid rgba(34,197,94,0.15); }
 .sav-gate-row--failed { background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.18); }
+/* never evaluated — deliberately colourless so it cannot read as a verdict */
+.sav-gate-row--unknown { background: rgba(100,116,139,0.05); border: 1px dashed rgba(100,116,139,0.28); }
 
 .sav-gate-icon { flex-shrink: 0; display: flex; align-items: center; }
 .sav-icon--pass { color: #22c55e; }
 .sav-icon--fail { color: #ef4444; }
+.sav-icon--unknown { color: #94a3b8; }
 
 .sav-gate-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .sav-gate-name { font-size: 0.84rem; font-weight: 600; color: var(--text-primary); }
 .sav-gate-desc { font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; }
 
 .sav-badge { flex-shrink: 0; font-size: 0.73rem; font-weight: 700; padding: 4px 9px; border-radius: 6px; white-space: nowrap; }
-.sav-badge--pass { background: rgba(34,197,94,0.12); color: #16a34a; border: 1px solid rgba(34,197,94,0.25); }
-.sav-badge--fail { background: rgba(239,68,68,0.1); color: #dc2626; border: 1px solid rgba(239,68,68,0.25); }
+.sav-badge--passed { background: rgba(34,197,94,0.12); color: #16a34a; border: 1px solid rgba(34,197,94,0.25); }
+.sav-badge--failed { background: rgba(239,68,68,0.1); color: #dc2626; border: 1px solid rgba(239,68,68,0.25); }
+.sav-badge--unknown { background: rgba(100,116,139,0.1); color: #64748b; border: 1px solid rgba(100,116,139,0.25); }
+
+.sav-legacy-note {
+  margin: 12px 22px 0; padding: 10px 13px;
+  background: rgba(100,116,139,0.06); border: 1px solid rgba(100,116,139,0.18); border-radius: 10px;
+  font-size: 0.78rem; line-height: 1.55; color: var(--text-secondary);
+}
 
 .sav-verdict {
   display: flex; align-items: center; justify-content: center; gap: 10px;

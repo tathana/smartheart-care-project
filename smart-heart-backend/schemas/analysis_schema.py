@@ -67,6 +67,14 @@ class PipelineStatusSchema(BaseModel):
     safety_gate: str
     safety_gate_version: Optional[str] = None
     failed_safety_gates: List[str] = Field(default_factory=list)
+    # Which of the four gates this response can actually speak to. Consumers must
+    # not read "absent from failed_safety_gates" as "passed": sessions recorded
+    # before the structured safety audit have no per-gate row at all, so a gate
+    # missing from BOTH lists is unknown, not passed.
+    safety_gates_evaluated: List[str] = Field(default_factory=list)
+    # "recorded" = the audit stored at inference time; "derived" = re-evaluated at
+    # read time from stored inputs; "unavailable" = nothing left to evaluate.
+    safety_gates_source: str = "recorded"
     safety_warnings: List[str] = Field(default_factory=list)
 
 class BeatMorphologySchema(BaseModel):

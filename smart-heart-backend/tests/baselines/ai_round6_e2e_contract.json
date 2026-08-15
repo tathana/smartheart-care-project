@@ -34,6 +34,13 @@
         "morphology_consistency": "High",
         "safety_gate": "Passed",
         "safety_gate_version": "phase2g-notebook17-v1.0.0",
+        "safety_gates_evaluated": [
+          "flatline",
+          "mobile_sqi",
+          "beats_count",
+          "stability"
+        ],
+        "safety_gates_source": "recorded",
         "safety_warnings": [],
         "signal_quality": "Excellent"
       },
