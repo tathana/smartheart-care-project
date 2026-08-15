@@ -8,6 +8,34 @@ logger = logging.getLogger(__name__)
 class SignalService:
     """Loads, downsamples, and serves raw ECG signal data for visualization."""
 
+    # ~16 ms at 125 Hz — far below the 300 ms minimum R-R, so a snap can never
+    # cross into a neighbouring beat.
+    R_PEAK_SNAP_RADIUS = 2
+
+    @staticmethod
+    def _snap_to_peak(signal: np.ndarray, idx: int, radius: int = None) -> int:
+        """Nudge a converted R-peak index onto the raw sample that carries the QRS.
+
+        Beats are detected at 100 Hz on the *filtered* signal, while the viewer
+        draws the *raw* signal at the device rate, so the converted index can sit
+        a sample off the apex. A QRS spans only ~3 samples at 125 Hz, which makes
+        that one-sample miss look like a marker floating on the upstroke.
+
+        Uses the largest deviation from a local baseline rather than the maximum,
+        so an inverted lead snaps to its trough instead of to nearby noise.
+        Display-only: the stored r_peak_index the model consumed is untouched.
+        """
+        n = len(signal)
+        if n == 0:
+            return idx
+        if radius is None:
+            radius = SignalService.R_PEAK_SNAP_RADIUS
+        idx = int(min(max(idx, 0), n - 1))
+        lo, hi = max(0, idx - radius), min(n, idx + radius + 1)
+        b_lo, b_hi = max(0, idx - 25), min(n, idx + 26)
+        baseline = float(np.mean(signal[b_lo:b_hi]))
+        return lo + int(np.argmax(np.abs(signal[lo:hi] - baseline)))
+
     @staticmethod
     def get_signal_for_session(
         db: Session,
@@ -91,9 +119,12 @@ class SignalService:
 
                     for beat in beat_map.get(w.window_id, []):
                         raw_beat_pos = raw_window_start + beat.r_peak_index * (source_fs / PIPELINE_FS)
-                        
+                        # round, then snap onto the raw apex (see _snap_to_peak);
+                        # truncating here biased every marker to the left.
+                        raw_idx = SignalService._snap_to_peak(signal, int(round(raw_beat_pos)))
+
                         # Calculate index relative to the start of this slice
-                        ds_idx = int(raw_beat_pos - start_sample)
+                        ds_idx = raw_idx - start_sample
 
                         if 0 <= ds_idx < len(signal_norm):
                             r_peaks_raw.append(ds_idx)
@@ -159,7 +190,10 @@ class SignalService:
 
                     for beat in beat_map.get(w.window_id, []):
                         raw_beat_pos = raw_window_start + beat.r_peak_index * (source_fs / PIPELINE_FS)
-                        ds_idx = int(raw_beat_pos * ds_scale)
+                        # snap in RAW coordinates before decimating: ±2 samples here
+                        # is ±16 ms, whereas ±2 points in the 3000-point view is 120 ms.
+                        raw_idx = SignalService._snap_to_peak(signal, int(round(raw_beat_pos)))
+                        ds_idx = int(raw_idx * ds_scale)
 
                         if 0 <= ds_idx < len(signal_norm):
                             r_peaks_raw.append(ds_idx)
