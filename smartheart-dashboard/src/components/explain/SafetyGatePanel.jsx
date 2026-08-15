@@ -12,10 +12,12 @@ const GATES = [
 export default function SafetyGatePanel({ data }) {
   const ps = data?.pipeline_status || {};
   const failed = new Set(ps.failed_safety_gates || []);
-  // "not in the failed list" only means "passed" for gates that were actually
-  // evaluated; legacy sessions carry no per-gate audit at all.
+  // "Not in the failed list" only means "passed" for gates that were actually
+  // evaluated; legacy sessions carry no per-gate audit at all. Present-vs-absent,
+  // not empty-vs-filled: an empty list means "nothing could be evaluated" and
+  // must stay unknown; only an older API omits the field entirely.
   const evaluated = ps.safety_gates_evaluated;
-  const evaluatedSet = new Set(Array.isArray(evaluated) && evaluated.length ? evaluated : GATES.map((g) => g.id));
+  const evaluatedSet = new Set(Array.isArray(evaluated) ? evaluated : GATES.map((g) => g.id));
   const source = ps.safety_gates_source || 'recorded';
   const gateState = (id) => (failed.has(id) ? 'fail' : evaluatedSet.has(id) ? 'pass' : 'unknown');
   const unknownCount = GATES.filter((g) => gateState(g.id) === 'unknown').length;

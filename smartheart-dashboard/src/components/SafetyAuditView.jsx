@@ -31,12 +31,14 @@ const SafetyAuditView = ({ summary = {}, pipelineStatus = {}, isRefused }) => {
   if (!isRefused) return null;
   const { reasoning_message = '', recommendation = '' } = summary;
   const failedGates = new Set(pipelineStatus.failed_safety_gates || []);
-  // A gate absent from BOTH lists was never evaluated — old sessions carry no
+  // A gate absent from BOTH lists was never evaluated: old sessions carry no
   // per-gate audit, and drawing those as PASSED made a refused result look as if
-  // every gate had cleared. Older API builds omit the field entirely; assume all
-  // four were evaluated there, which is the previous behaviour.
+  // every gate had cleared. Discriminate on the field being PRESENT, not on it
+  // being non-empty — an empty list is a real answer ("nothing could be
+  // evaluated"), while an API build that predates the field omits it entirely
+  // and should keep the previous all-four-evaluated behaviour.
   const evaluated = pipelineStatus.safety_gates_evaluated;
-  const evaluatedSet = new Set(Array.isArray(evaluated) && evaluated.length ? evaluated : GATES.map((g) => g.id));
+  const evaluatedSet = new Set(Array.isArray(evaluated) ? evaluated : GATES.map((g) => g.id));
   const source = pipelineStatus.safety_gates_source || 'recorded';
   const gateState = (id) => (failedGates.has(id) ? 'failed' : evaluatedSet.has(id) ? 'passed' : 'unknown');
   const unknownCount = GATES.filter((g) => gateState(g.id) === 'unknown').length;
