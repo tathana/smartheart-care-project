@@ -2,6 +2,10 @@
 
 This runbook is intentionally fail-closed. Never use `docker compose down -v`.
 
+> **Companion document:** [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md) — Thai-language guide covering the same procedure with explanations, plus a question→command lookup table for read-only server inspection, troubleshooting by symptom, and viva preparation. Read that one first if you are inspecting the server rather than shipping a release.
+>
+> **Note:** the branch name `codex/ai-alignment` below refers to the release this runbook was written for. Substitute the branch and commit actually being released.
+
 ## 1. Release candidate gates (local)
 
 1. Work on `codex/ai-alignment` and commit only reviewed project files.
