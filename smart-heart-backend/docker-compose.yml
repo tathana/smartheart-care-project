@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # ─────────────────────────────────────────
   # DATABASE: TimescaleDB (PostgreSQL 15)
@@ -52,4 +50,6 @@ services:
 
 volumes:
   db_data:
-    name: smart-heart-backend_db_data_prod
+    # Keep the existing local database volume. Never change this to the
+    # production volume name and never run `docker compose down -v`.
+    name: smart-heart-backend_db_data
