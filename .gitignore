@@ -5,5 +5,9 @@ Thumbs.db
 *.rar
 *.7z
 
-# Generated environment-specific deployment evidence
-smart-heart-backend/release-manifests/
+# Working scratch directories — not part of any release
+.codex-doc-review*/
+.codex_doc_review*/
+tmp/
+output/
+local-docker-backups/

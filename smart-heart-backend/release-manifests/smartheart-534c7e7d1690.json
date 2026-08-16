@@ -1,0 +1,37 @@
+﻿{
+    "release_id":  "smartheart-534c7e7d1690",
+    "source_commit":  "534c7e7d1690c989b5834301643e25941c0078fb",
+    "previous_commit":  "81018e9a46d093d976b212e9c6e133ff7a335f21",
+    "branch":  "codex/ai-alignment",
+    "created_at_utc":  "2026-08-02T10:39:59.2945101Z",
+    "deployment_status":  "candidate_not_deployed",
+    "class_order":  [
+                        "Normal",
+                        "AF",
+                        "PVC",
+                        "PAC"
+                    ],
+    "required_migrations":  [
+                                "20260802_add_fusion_calibration_audit.sql",
+                                "20260802_add_safety_gate_audit.sql",
+                                "20260802_add_decision_contract_audit.sql",
+                                "20260802_add_alert_processing_contract.sql"
+                            ],
+    "artifacts_sha256":  {
+                             "smartheart_hybrid_engine_v1/cnn_lstm/weights.pt":  "9b8205335481e79e5ae3e2a15244276f9a75b261dc5f14a3d9d00da6e26d131e",
+                             "smartheart_hybrid_engine_v1/cnn_lstm/calibration.json":  "576189057e790dea12412913c63ab37908fdc642da88290ebb8f4a7e70a62aac",
+                             "smartheart_hybrid_engine_v1/fusion/fusion_weights.pt":  "1fb51a70c17f2182e209043095f6981298bd949911f9737eefa32f4373c1a811",
+                             "smartheart_hybrid_engine_v1/fusion/fusion_checkpoint_manifest.json":  "c95e637db19d2a8f2d83de15be2d242479d9153e2ef0ea21a1977d5e722ca040",
+                             "smartheart_hybrid_engine_v1/fusion/fusion_calibration.json":  "06ad8c5aba677b20dcf35617fa15a7c6d55b5b652ed3dce22177d9d665017513",
+                             "smartheart_hybrid_engine_v1/preprocessing/preprocessing_config.json":  "7d4748a61da52bd7303033fa2b263c58f096e9962c0ac8e16bd0d2ce9c71504f",
+                             "smartheart_hybrid_engine_v1/safety/safety_gate.json":  "bed0bf0423d5f98fd129609de051814efcf2f6bc9c68efe088110212f602566c",
+                             "smartheart_hybrid_engine_v1/decision/decision_contract.json":  "d60deb3fa849f1e0da96758abdc6218413fa2d57e7df58f3ec62088946942cb2",
+                             "smartheart_hybrid_engine_v1/operational/alert_processing_contract.json":  "a185490c12602510fbdbdb37046fb609524e2d2e2b446c153164b983a6acfd80"
+                         },
+    "verification":  {
+                         "backend_tests":  "103 passed",
+                         "python_compile":  "passed",
+                         "dashboard_build":  "passed",
+                         "flutter_analyze":  "no issues found"
+                     }
+}
