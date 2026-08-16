@@ -32,7 +32,12 @@ $artifactPaths = @(
     "smartheart_hybrid_engine_v1/preprocessing/preprocessing_config.json",
     "smartheart_hybrid_engine_v1/safety/safety_gate.json",
     "smartheart_hybrid_engine_v1/decision/decision_contract.json",
-    "smartheart_hybrid_engine_v1/operational/alert_processing_contract.json"
+    "smartheart_hybrid_engine_v1/operational/alert_processing_contract.json",
+    # Morphology and rhythm decision thresholds. These are loaded at runtime by
+    # morphology_service.py and inference_service.py, so a change to either file
+    # changes AI output and must be fingerprinted like any other release artifact.
+    "smartheart_hybrid_engine_v1/morphology/thresholds_phase1b.json",
+    "smartheart_hybrid_engine_v1/thresholds/thresholds_v1.json"
 )
 
 $artifacts = [ordered]@{}
