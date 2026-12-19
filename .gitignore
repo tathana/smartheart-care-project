@@ -11,3 +11,5 @@ Thumbs.db
 tmp/
 output/
 local-docker-backups/
+__pycache__/
+*.pyc
