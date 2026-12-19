@@ -1,0 +1,1175 @@
+<title>Clinical AI Assessment Walkthrough</title>
+<style>
+:root{
+  --paper:#EEF2F3; --surface:#FFFFFF; --surface-2:#F6F9F9; --inset:#E4EBEC;
+  --ink:#0F2028; --ink-2:#3D5561; --muted:#6E8792; --line:#D3DEE0; --line-2:#E7EEEF;
+  --accent:#0C6E78; --accent-ink:#0A5A63; --accent-bg:#DCEDEE;
+  --good:#2C7A57; --good-bg:#DDEEE5;
+  --warn:#9C6B12; --warn-bg:#F6EBD3;
+  --crit:#B23B34; --crit-bg:#F7E1DF;
+  --shadow:0 1px 2px rgba(15,32,40,.06), 0 6px 18px -10px rgba(15,32,40,.28);
+  --font:"Sarabun","Noto Sans Thai","Leelawadee UI","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0B1418; --surface:#122026; --surface-2:#16272E; --inset:#1D323A;
+    --ink:#E6EFF0; --ink-2:#B4C8CE; --muted:#7F9AA3; --line:#243A43; --line-2:#1C2F36;
+    --accent:#3FB6BF; --accent-ink:#7FD4D9; --accent-bg:#123239;
+    --good:#5FBE90; --good-bg:#12312A;
+    --warn:#D9A64A; --warn-bg:#33280F;
+    --crit:#E1746B; --crit-bg:#361C1A;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 22px -12px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0B1418; --surface:#122026; --surface-2:#16272E; --inset:#1D323A;
+  --ink:#E6EFF0; --ink-2:#B4C8CE; --muted:#7F9AA3; --line:#243A43; --line-2:#1C2F36;
+  --accent:#3FB6BF; --accent-ink:#7FD4D9; --accent-bg:#123239;
+  --good:#5FBE90; --good-bg:#12312A;
+  --warn:#D9A64A; --warn-bg:#33280F;
+  --crit:#E1746B; --crit-bg:#361C1A;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 22px -12px rgba(0,0,0,.7);
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--paper); color:var(--ink); font-family:var(--font);
+  font-size:15px; line-height:1.62; -webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px; margin:0 auto; padding:0 20px 90px}
+.mast{padding:44px 0 26px; border-bottom:2px solid var(--ink)}
+.kicker{font-family:var(--mono); font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--accent-ink); margin:0 0 10px}
+.mast h1{font-size:clamp(30px,4.4vw,46px); line-height:1.14; margin:0 0 12px;
+  letter-spacing:-.02em; text-wrap:balance}
+.mast p.lede{margin:0; max-width:64ch; color:var(--ink-2); font-size:16px}
+.mast-meta{display:flex; flex-wrap:wrap; gap:8px; margin-top:20px}
+.tag{font-size:11.5px; border:1px solid var(--line); background:var(--surface);
+  color:var(--ink-2); padding:5px 10px; border-radius:999px}
+.tag.hi{background:var(--accent-bg); border-color:transparent; color:var(--accent-ink); font-weight:700}
+.band{margin-top:38px}
+.band > h2{font-size:15px; font-weight:700; color:var(--accent-ink); margin:0 0 14px;
+  padding-bottom:8px; border-bottom:1px solid var(--line)}
+.anat{display:grid; gap:7px}
+.anat .r{display:grid; grid-template-columns:30px 1fr auto; gap:12px; align-items:center;
+  background:var(--surface); border:1px solid var(--line); border-radius:9px; padding:9px 13px}
+.anat .r .k{font-family:var(--mono); font-size:11.5px; color:var(--muted); font-weight:700}
+.anat .r .n b{display:block; font-size:14.5px}
+.anat .r .n span{font-size:12.5px; color:var(--muted)}
+.who{font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:5px; white-space:nowrap}
+.who.doc{background:var(--accent-bg); color:var(--accent-ink)}
+.who.all{background:var(--inset); color:var(--ink-2)}
+.who.ref{background:var(--crit-bg); color:var(--crit)}
+.nums{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px}
+.nums div{background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent);
+  border-radius:9px; padding:11px 13px}
+.nums b{display:block; font-family:var(--mono); font-size:18px; font-variant-numeric:tabular-nums; line-height:1.3}
+.nums span{font-size:12.5px; color:var(--muted)}
+.scene{background:var(--surface); border:1px solid var(--line); border-radius:14px;
+  margin-top:18px; overflow:hidden; box-shadow:var(--shadow)}
+.scene-head{display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:14px;
+  padding:15px 20px; background:var(--surface-2); border-bottom:1px solid var(--line)}
+.scene-no{font-family:var(--mono); font-size:15px; font-weight:700; color:var(--surface);
+  background:var(--ink); width:34px; height:34px; border-radius:9px; display:grid; place-items:center}
+.scene-id h3{margin:0; font-size:17.5px; letter-spacing:-.01em}
+.scene-id p{margin:2px 0 0; font-size:13px; color:var(--muted)}
+.scene-clock{text-align:right; white-space:nowrap}
+.scene-clock b{font-family:var(--mono); font-size:15px; font-variant-numeric:tabular-nums}
+.scene-clock small{display:block; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums}
+.prio{display:inline-block; font-size:10.5px; font-family:var(--mono); font-weight:700;
+  padding:3px 8px; border-radius:5px; margin-left:8px; vertical-align:2px}
+.prio.keep{background:var(--crit-bg); color:var(--crit)}
+.prio.cut{background:var(--inset); color:var(--muted)}
+.scene-body{display:grid; grid-template-columns:minmax(0,410px) minmax(0,1fr)}
+@media(max-width:960px){.scene-body{grid-template-columns:1fr}}
+.mockcol{padding:20px; background:var(--surface-2); border-right:1px solid var(--line-2)}
+@media(max-width:960px){.mockcol{border-right:0; border-bottom:1px solid var(--line-2)}}
+.mockcol > .caption{font-family:var(--mono); font-size:10.5px; letter-spacing:.1em;
+  text-transform:uppercase; color:var(--muted); margin:0 0 10px}
+.linecol{padding:20px 22px; min-width:0}
+.pin{display:inline-grid; place-items:center; width:19px; height:19px; border-radius:50%;
+  background:var(--accent); color:#fff; font-family:var(--mono); font-size:11px;
+  font-weight:700; font-style:normal; flex:none; line-height:1}
+.mock .pin{position:absolute; margin-left:-9px; margin-top:-9px; box-shadow:0 0 0 2px var(--surface)}
+.act{display:flex; gap:9px; align-items:flex-start; font-size:14px; color:var(--ink-2);
+  background:var(--inset); border-radius:8px; padding:9px 12px; margin:0 0 10px}
+.act::before{content:"\25B8"; color:var(--accent); font-weight:700; flex:none}
+.say{margin:0 0 12px; padding:0 0 0 15px; border-left:3px solid var(--accent);
+  font-size:15.5px; line-height:1.7}
+.say .pin{margin-right:6px; vertical-align:2px}
+.say b{background:var(--accent-bg); color:var(--accent-ink); padding:1px 5px; border-radius:4px; font-weight:700}
+.say .blank{font-family:var(--mono); font-size:13px; background:var(--warn-bg); color:var(--warn);
+  padding:1px 6px; border-radius:4px; font-weight:700}
+.pause{display:inline-block; font-family:var(--mono); font-size:10.5px; color:var(--muted);
+  border:1px dashed var(--line); border-radius:4px; padding:0 6px; margin:0 3px; vertical-align:2px}
+.src{font-size:13.5px; background:var(--accent-bg); color:var(--accent-ink);
+  border-radius:9px; padding:10px 13px; margin:14px 0 0; line-height:1.6}
+.ask{font-size:13.5px; border:1px dashed var(--line); border-radius:9px; padding:10px 13px;
+  margin:10px 0 0; color:var(--ink-2); line-height:1.6}
+.ask b{color:var(--ink)}
+.note{font-size:13.5px; color:var(--muted); border-top:1px dashed var(--line);
+  padding-top:10px; margin:14px 0 0}
+.mock{position:relative; background:var(--surface); border:1px solid var(--line);
+  border-radius:9px; overflow:hidden; font-size:11px}
+.mock .bar{display:flex; align-items:center; gap:5px; padding:6px 9px;
+  background:var(--inset); border-bottom:1px solid var(--line)}
+.mock .bar i{width:7px; height:7px; border-radius:50%; background:var(--line); display:block}
+.mock .bar span{font-family:var(--mono); font-size:9.5px; color:var(--muted); margin-left:6px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.mock .pad{padding:11px; display:flex; flex-direction:column; gap:9px}
+.m-row{display:flex; gap:7px}
+.m-box{border:1px solid var(--line); border-radius:6px; padding:7px 8px;
+  background:var(--surface-2); position:relative; flex:1; min-width:0}
+.m-lab{font-family:var(--mono); font-size:8.5px; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--muted); display:block}
+.m-val{font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; display:block; line-height:1.3}
+.m-sm{font-size:10px; color:var(--ink-2); display:block}
+.m-title{font-size:11.5px; font-weight:700}
+.m-chip{font-size:9px; font-weight:700; padding:2px 6px; border-radius:4px;
+  background:var(--inset); color:var(--ink-2); white-space:nowrap}
+.m-chip.good{background:var(--good-bg); color:var(--good)}
+.m-chip.warn{background:var(--warn-bg); color:var(--warn)}
+.m-chip.crit{background:var(--crit-bg); color:var(--crit)}
+.m-chip.acc{background:var(--accent-bg); color:var(--accent-ink)}
+.m-bar{height:6px; border-radius:4px; background:var(--inset); position:relative; overflow:hidden}
+.m-bar i{position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:var(--accent); display:block}
+.m-hero{border-radius:8px; padding:11px; background:var(--crit-bg)}
+.m-hero .big{font-size:19px; font-weight:800; color:var(--crit); line-height:1.2}
+.m-flag{display:flex; gap:7px; align-items:flex-start; border:1px solid var(--line);
+  border-left:3px solid var(--muted); border-radius:6px; padding:7px 8px;
+  background:var(--surface-2); position:relative}
+.m-flag.w{border-left-color:var(--warn)} .m-flag.i{border-left-color:var(--accent)} .m-flag.g{border-left-color:var(--good)}
+.m-flag span{font-size:10px; line-height:1.45; color:var(--ink-2)}
+.m-flag b{color:var(--ink); font-size:10.5px; display:block}
+.m-trace{display:flex; gap:4px; overflow:hidden}
+.m-node{flex:1; min-width:0; border:1px solid var(--line); border-radius:5px; padding:5px 3px;
+  text-align:center; background:var(--surface-2); position:relative}
+.m-node b{display:block; font-size:8px; font-family:var(--mono); color:var(--muted);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.m-node i{display:block; font-style:normal; font-size:11px; font-weight:700; color:var(--ink)}
+.m-node.on{border-color:var(--accent); background:var(--accent-bg)}
+.m-gate{display:grid; grid-template-columns:1fr auto auto; gap:8px; align-items:center;
+  padding:5px 0; border-bottom:1px dashed var(--line-2); font-size:10px}
+.m-gate:last-child{border-bottom:0}
+.m-gate em{font-style:normal; font-family:var(--mono); font-size:9px; color:var(--muted)}
+.m-split{display:flex; height:11px; border-radius:5px; overflow:hidden}
+.m-split i{display:block}
+.m-track{position:relative; height:9px; border-radius:5px; background:var(--inset); flex:1}
+.m-track i{position:absolute; left:0; top:0; bottom:0; border-radius:5px; display:block}
+.m-track u{position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--ink); text-decoration:none}
+.m-tbl{width:100%; border-collapse:collapse; font-size:9.5px}
+.m-tbl th{font-family:var(--mono); font-size:8.5px; text-transform:uppercase; letter-spacing:.05em;
+  color:var(--muted); text-align:left; font-weight:600; padding:4px 5px; border-bottom:1px solid var(--line)}
+.m-tbl td{padding:4px 5px; border-bottom:1px solid var(--line-2); font-variant-numeric:tabular-nums}
+.m-card-grid{display:grid; grid-template-columns:1fr 1fr; gap:7px}
+.m-note{font-size:9.5px; color:var(--muted); line-height:1.45}
+.tablewrap{overflow-x:auto; border:1px solid var(--line); border-radius:11px; background:var(--surface)}
+table.dt{width:100%; border-collapse:collapse; font-size:14px; min-width:560px}
+table.dt th{text-align:left; font-family:var(--mono); font-size:11px; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--muted); font-weight:600; padding:11px 15px;
+  background:var(--surface-2); border-bottom:1px solid var(--line)}
+table.dt td{padding:12px 15px; border-bottom:1px solid var(--line-2); vertical-align:top}
+table.dt tr:last-child td{border-bottom:0}
+table.dt td.q{font-weight:650; width:34%}
+.no{color:var(--crit); font-weight:650}
+.yes{color:var(--good); font-weight:650}
+.runscript{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:22px 24px}
+.runscript p{margin:0 0 13px; font-size:15.5px; line-height:1.75; max-width:70ch}
+.runscript p:last-child{margin-bottom:0}
+.runscript .h{font-family:var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--accent-ink); margin:22px 0 9px; padding-top:14px; border-top:1px solid var(--line-2)}
+.runscript .h:first-child{margin-top:0; padding-top:0; border-top:0}
+.calc{background:var(--surface-2); border:1px solid var(--line); border-radius:9px;
+  padding:14px 16px; overflow-x:auto; white-space:pre; margin:0 0 12px; color:var(--ink);
+  font-family:"JetBrains Mono","Cascadia Mono",Consolas,"Sarabun","Leelawadee UI",monospace;
+  font-size:12.5px; line-height:1.8}
+.step{font-weight:700; font-size:15px; margin:20px 0 9px; color:var(--ink)}
+.step span{font-family:var(--mono); font-size:11px; background:var(--accent);
+  color:#fff; padding:2px 9px; border-radius:5px; margin-right:9px; vertical-align:2px}
+footer{margin-top:46px; padding-top:20px; border-top:1px solid var(--line);
+  font-size:13px; color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px}
+@media print{body{background:#fff} .scene{break-inside:avoid; box-shadow:none} .mast{padding-top:0}}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <p class="kicker">Deep Dive &middot; Clinical AI Assessment</p>
+  <h1>บทเดโมหน้า Clinical AI Assessment</h1>
+  <p class="lede">
+    เจาะเฉพาะหน้าผลตรวจรายครั้ง ซึ่งเป็นหน้าที่มีของเยอะที่สุดและเป็นหัวใจของงานทั้งระบบ
+    ทุกบล็อกมีภาพจำลองหน้าจอ บทพูดแบบพูดจริง ที่มาของตัวเลข และคำตอบเวลาโดนถามสวน —
+    หมุดเลข <i class="pin">1</i> บนภาพซ้าย ตรงกับหมุดเลขในบทพูดขวา
+  </p>
+  <div class="mast-meta">
+    <span class="tag hi">10 บล็อก &middot; ราว 9 นาที</span>
+    <span class="tag">มีบทพูดต่อเนื่องสำหรับซ้อมท้ายหน้า</span>
+    <span class="tag">/session/:id</span>
+  </div>
+</header>
+
+<section class="band">
+  <h2>โครงหน้า — ไล่จากบนลงล่าง</h2>
+  <div class="anat">
+    <div class="r"><span class="k">A</span><span class="n"><b>แถบหัวเรื่อง + ปุ่มออกรายงาน PDF</b><span>ปุ่ม PDF หายไปเองถ้าผลถูกปฏิเสธ</span></span><span class="who doc">แพทย์</span></div>
+    <div class="r"><span class="k">B</span><span class="n"><b>แถบแจ้งเตือนให้ทบทวน</b><span>ขึ้นเฉพาะเมื่อมีการแจ้งเตือนค้างอยู่จริงในระบบ</span></span><span class="who all">ทุกบทบาท</span></div>
+    <div class="r"><span class="k">C</span><span class="n"><b>การ์ดผลสรุปของ AI</b><span>ผลหลัก ระดับความเสี่ยง คะแนน และคำแนะนำ</span></span><span class="who all">ทุกบทบาท</span></div>
+    <div class="r"><span class="k">D</span><span class="n"><b>กราฟคลื่นหัวใจดิบ</b><span>ซูมได้ มีเส้นแบ่งหน้าต่าง และจุด R-peak</span></span><span class="who all">ทุกบทบาท</span></div>
+    <div class="r"><span class="k">E</span><span class="n"><b>&sect;01 Clinical Attention</b><span>การ์ดเตือนที่ AI สร้างจากจุดอ่อนของตัวเอง</span></span><span class="who doc">แพทย์</span></div>
+    <div class="r"><span class="k">F</span><span class="n"><b>&sect;02 Decision Trace</b><span>8 ขั้นจากสัญญาณดิบถึงคำตอบ คลิกได้ทุกขั้น</span></span><span class="who doc">แพทย์</span></div>
+    <div class="r"><span class="k">G</span><span class="n"><b>&sect;03 Temporal Evidence</b><span>กราฟรายหน้าต่าง + Poincar&eacute; plot</span></span><span class="who doc">แพทย์</span></div>
+    <div class="r"><span class="k">H</span><span class="n"><b>&sect;04 Composition &amp; Safety</b><span>ablation, ค่าดิบเทียบค่าปรับ, 4 ด่านความปลอดภัย</span></span><span class="who doc">แพทย์</span></div>
+    <div class="r"><span class="k">I</span><span class="n"><b>&sect;05 Beat-level Morphology + ตารางรายบีต</b><span>P/QRS/T และปุ่มดูทุกการเต้น</span></span><span class="who doc">แพทย์</span></div>
+    <div class="r"><span class="k">J</span><span class="n"><b>&sect;06 AI Provenance + คำสงวนสิทธิ์</b><span>เวอร์ชันโมเดล สัญญา และลายนิ้วมือไฟล์</span></span><span class="who doc">แพทย์</span></div>
+    <div class="r"><span class="k">!</span><span class="n"><b>โหมดผลถูกปฏิเสธ</b><span>หน้าเดียวกันเปลี่ยนรูปทั้งหน้า + สวิตช์ดูข้อมูลดิบ</span></span><span class="who ref">เคส Refused</span></div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>ตัวเลขที่ต้องจำให้ขึ้นใจ</h2>
+  <div class="nums">
+    <div><b>4 คลาส</b><span>Normal &middot; AF &middot; PVC &middot; PAC</span></div>
+    <div><b>10 วินาที</b><span>ความยาว 1 หน้าต่าง &rarr; 5 นาทีได้ราว 30 หน้าต่าง</span></div>
+    <div><b>20 มิติ</b><span>จังหวะ 4 + รูปคลื่น 16 เข้าโมเดลรวม</span></div>
+    <div><b>0.35</b><span>ค่าห่างต่ำกว่านี้ = ก้ำกึ่ง</span></div>
+    <div><b>0.12</b><span>ค่ากระจายจังหวะสูงกว่านี้ = ไม่สม่ำเสมอ</span></div>
+    <div><b>80 / 95 / 95</b><span>เกณฑ์ผิดปกติของคลื่น P / QRS / T</span></div>
+    <div><b>4 ด่าน</b><span>flatline 0.05 &middot; SQI 0.60 &middot; beats 3 &middot; stability 0.35</span></div>
+    <div><b>125 Hz</b><span>อัตราสุ่มของสัญญาณดิบที่แสดงบนกราฟ</span></div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>บทพูดรายบล็อก</h2>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">A</span>
+    <div class="scene-id"><h3>แถบหัวเรื่อง + ปุ่มรายงาน<span class="prio cut">พูดสั้น</span></h3><p>บนสุดของหน้า</p></div>
+    <div class="scene-clock"><b>0:20</b><small>สะสม 0:20</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">Header</p>
+      <div class="mock">
+        <div class="bar"><i></i><i></i><i></i><span>/session/8f3c&hellip;</span></div>
+        <div class="pad">
+          <span class="m-note">&larr; Back to Sessions</span>
+          <div class="m-row" style="align-items:center">
+            <span class="m-title">Clinical AI Assessment</span>
+            <span class="m-chip" style="margin-left:auto; position:relative"><span class="pin" style="left:0;top:0">1</span>ID: 8f3c9a2e</span>
+            <span class="m-chip acc" style="position:relative"><span class="pin" style="left:0;top:0">2</span>&darr; Export</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say">&ldquo;อันนี้คือหน้าผลตรวจรายครั้งนะครับ ชื่อว่า Clinical AI Assessment เป็นหน้าที่หมอจะอยู่กับมันนานที่สุด&rdquo;</p>
+      <p class="say"><i class="pin">1</i>&ldquo;มุมขวาบนมีรหัสเซสชันกำกับไว้ ทุกอย่างที่ผมกำลังจะเล่า ผูกกับรหัสนี้ตัวเดียว ตรวจย้อนกลับได้หมดครับ&rdquo;</p>
+      <p class="say"><i class="pin">2</i>&ldquo;ข้างๆ กันคือปุ่มออกรายงาน PDF เดี๋ยวผมกดให้ดูตอนท้าย&rdquo;</p>
+      <p class="say">&ldquo;หน้านี้ผมขอไล่จากบนลงล่างนะครับ เพราะมันเรียงตามลำดับความคิดของหมอพอดี — <b>สรุปผลก่อน แล้วค่อยดูของจริง แล้วค่อยไปดูเหตุผล</b>&rdquo;</p>
+      <div class="src"><b>รายละเอียดที่ซ่อนอยู่:</b> ปุ่ม Export ไม่ได้แค่ถูกซ่อนตอนผลถูกปฏิเสธ แต่ระบบไม่สร้างปุ่มขึ้นมาเลย เพราะเราไม่อยากให้มีเอกสาร PDF ที่ออกจากผลซึ่งระบบเองไม่รับรอง</div>
+    </div>
+  </div>
+</article>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">B</span>
+    <div class="scene-id"><h3>แถบแจ้งเตือนให้ทบทวน<span class="prio cut">ถ้ามีค่อยพูด</span></h3><p>ขึ้นเฉพาะเซสชันที่มีการแจ้งเตือนค้าง</p></div>
+    <div class="scene-clock"><b>0:15</b><small>สะสม 0:35</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">Attention notice</p>
+      <div class="mock">
+        <div class="pad">
+          <div class="m-box" style="background:var(--warn-bg); border-color:transparent">
+            <span class="pin" style="left:0;top:0">1</span>
+            <span class="m-sm" style="font-weight:700; color:var(--warn)">&#9888; High-risk result requires review</span>
+            <span class="m-note" style="color:var(--warn)">This is a review notice generated from a valid High-risk safety result. It is not a diagnosis or emergency notification.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say"><i class="pin">1</i>&ldquo;ถ้าเซสชันไหนผลออกมาความเสี่ยงสูง ระบบจะสร้างรายการแจ้งเตือนค้างไว้ให้หมอทบทวน แล้วขึ้นแถบเหลืองแบบนี้ตรงหัวหน้าครับ&rdquo;</p>
+      <p class="say">&ldquo;สังเกตบรรทัดล่างนะครับ เราเขียนกำกับไว้ตรงๆ ว่า <b>นี่คือการแจ้งให้ทบทวน ไม่ใช่การวินิจฉัย และไม่ใช่การแจ้งเหตุฉุกเฉิน</b> เพราะเราไม่อยากให้ใครเข้าใจผิดว่าระบบกำลังสั่งการรักษา&rdquo;</p>
+      <div class="src"><b>ที่มา:</b> แถบนี้ไม่ได้คำนวณสดที่หน้าจอ แต่มาจากรายการแจ้งเตือนชนิดความเสี่ยงสูงที่ยังมีสถานะเปิดค้างอยู่ในฐานข้อมูล ถ้าไม่มีค้างอยู่ แถบนี้จะไม่ขึ้นเลย</div>
+    </div>
+  </div>
+</article>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">C</span>
+    <div class="scene-id"><h3>การ์ดผลสรุปของ AI<span class="prio keep">ห้ามตัด</span></h3><p>การ์ดใหญ่ สีเปลี่ยนตามระดับความเสี่ยง</p></div>
+    <div class="scene-clock"><b>0:40</b><small>สะสม 1:15</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">Final AI Assessment</p>
+      <div class="mock">
+        <div class="pad">
+          <div class="m-hero">
+            <div class="m-row" style="align-items:center">
+              <span class="m-lab" style="color:var(--crit)">Final AI Assessment</span>
+              <span class="m-chip crit" style="margin-left:auto; position:relative"><span class="pin" style="left:0;top:0">2</span>High Risk</span>
+            </div>
+            <div class="m-row" style="align-items:flex-end; margin-top:6px">
+              <span class="big"><span class="pin" style="left:-4px; top:6px">1</span>AF</span>
+              <div style="margin-left:auto; text-align:right">
+                <span class="m-val" style="color:var(--crit)"><span class="pin" style="left:-6px;top:4px">3</span>86.4%</span>
+                <span class="m-note">Primary model score</span>
+              </div>
+            </div>
+          </div>
+          <div class="m-box"><span class="pin" style="left:0;top:0">4</span>
+            <span class="m-note">&#9432; คำแนะนำเชิงคลินิกที่ระบบสรุปให้ &hellip;</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say">&ldquo;เริ่มที่การ์ดใหญ่บนสุดครับ อันนี้คือคำตอบสรุปของทั้งเซสชัน&rdquo;</p>
+      <p class="say"><i class="pin">1</i>&ldquo;ตัวใหญ่ตรงนี้คือผลหลัก เคสนี้ระบบตอบว่า <span class="blank">[อ่านจากจอ]</span>&rdquo;</p>
+      <p class="say">&ldquo;ระบบเลือกจากสี่คลาสนะครับ — ปกติ, หัวใจห้องบนสั่นพลิ้ว, ห้องล่างเต้นแทรก และห้องบนเต้นแทรก แล้วเลือก<b>ตัวที่ความน่าจะเป็นสูงสุดเพียงตัวเดียว</b> ตรงนี้เป็นกฎที่เราตรึงไว้ในสัญญาการตัดสินใจ ไม่ใช่โมเดลจะตอบยังไงก็ได้&rdquo;</p>
+      <p class="say"><i class="pin">2</i>&ldquo;มุมขวาบนคือระดับความเสี่ยง มีสามระดับ ต่ำ ปานกลาง สูง แล้วสีของทั้งการ์ดจะเปลี่ยนตามระดับนี้ครับ หมอเหลือบตาก็รู้แล้วว่าต้องรีบไหม&rdquo;</p>
+      <p class="say"><i class="pin">3</i>&ldquo;ตัวเลขเปอร์เซ็นต์ตรงนี้ ผมอยากให้สังเกตคำที่เราใช้นะครับ เราเขียนว่า <b>คะแนนของผลหลัก</b> เราไม่ได้เขียนว่าความแม่นยำ เพราะสองคำนี้คนละความหมายกัน — อันนี้คือความน่าจะเป็นของคลาสที่ชนะ หลังผ่านการปรับความมั่นใจแล้ว&rdquo;</p>
+      <p class="say"><i class="pin">4</i>&ldquo;ล่างสุดของการ์ดคือคำแนะนำเชิงคลินิกครับ&rdquo; <span class="pause">หยุด 1 วิ</span></p>
+      <p class="say">&ldquo;ทีนี้ ถ้าหน้าเว็บเราจบแค่การ์ดใบนี้ มันก็คือ AI กล่องดำเหมือนที่อื่น หมอต้องเชื่อโดยไม่รู้เหตุผล <b>ทุกอย่างที่เหลือใต้บรรทัดนี้ คือคำตอบว่าทำไม</b>&rdquo;</p>
+      <div class="src"><b>ที่มาของตัวเลข:</b> ผลหลักมาจากการเลือกค่าสูงสุดของความน่าจะเป็นระดับเซสชันหลังปรับ โดยมีกฎตัดสินเสมอแบบตายตัวเขียนไว้ในสัญญา ส่วนคะแนนที่แสดงคือค่าความมั่นใจสุดท้ายที่บันทึกคู่กับผลในฐานข้อมูล</div>
+      <div class="ask"><b>ถ้าโดนถามว่า &ldquo;86% นี่คือแม่น 86% เหรอ&rdquo;:</b> ไม่ใช่ครับ อันนี้คือความน่าจะเป็นของคลาสที่ชนะเฉพาะเคสนี้ ส่วนความแม่นยำของโมเดลเป็นค่าระดับชุดข้อมูล คนละตัวกัน — และค่าที่เห็นนี้ผ่านการปรับมาแล้ว เดี๋ยวผมโชว์ค่าดิบเทียบให้ดูใน &sect;04</div>
+    </div>
+  </div>
+</article>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">D</span>
+    <div class="scene-id"><h3>กราฟคลื่นหัวใจดิบ<span class="prio keep">ห้ามตัด</span></h3><p>ของจริงที่หมอใช้ตรวจสอบ AI</p></div>
+    <div class="scene-clock"><b>0:50</b><small>สะสม 2:05</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">ECG Signal Preview</p>
+      <div class="mock">
+        <div class="pad">
+          <div class="m-row" style="align-items:center; flex-wrap:wrap">
+            <span class="m-title">ECG Signal Preview</span>
+            <span class="m-chip" style="position:relative"><span class="pin" style="left:0;top:0">1</span>125 Hz</span>
+            <span class="m-chip crit">AFib</span><span class="m-chip">88.2 bpm</span>
+            <span class="m-chip good">Quality: Good</span><span class="m-chip">Confidence: 86%</span>
+          </div>
+          <div class="m-box" style="padding:9px 6px; position:relative">
+            <span class="pin" style="left:0;top:0">2</span>
+            <svg viewBox="0 0 300 58" style="width:100%;height:58px">
+              <line x1="0" y1="40" x2="300" y2="40" stroke="var(--line-2)" stroke-width="1"/>
+              <line x1="88" y1="4" x2="88" y2="52" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 2" opacity=".7"/>
+              <line x1="196" y1="4" x2="196" y2="52" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 2" opacity=".7"/>
+              <text x="91" y="11" font-size="6.5" fill="var(--accent)">| Win 12</text>
+              <text x="199" y="11" font-size="6.5" fill="var(--accent)">| Win 13</text>
+              <path d="M0 40 L18 40 Q22 36 26 40 L30 40 L33 42 L37 14 L41 50 L45 40 L60 40 Q64 35 68 40 L78 40 Q82 36 86 40 L90 40 L93 42 L97 16 L101 50 L105 40 L118 40 Q122 35 126 40 L140 40 Q144 36 148 40 L152 40 L155 42 L159 13 L163 50 L167 40 L182 40 Q186 35 190 40 L206 40 Q210 36 214 40 L218 40 L221 42 L225 15 L229 50 L233 40 L248 40 Q252 35 256 40 L268 40 L271 42 L275 14 L279 50 L283 40 L300 40" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linejoin="round" opacity=".8"/>
+              <circle cx="37" cy="14" r="2.6" fill="var(--crit)"/><circle cx="97" cy="16" r="2.6" fill="var(--crit)"/>
+              <circle cx="159" cy="13" r="2.6" fill="var(--crit)"/><circle cx="225" cy="15" r="2.6" fill="var(--crit)"/>
+              <circle cx="275" cy="14" r="2.6" fill="var(--crit)"/>
+            </svg>
+          </div>
+          <div class="m-row" style="align-items:center">
+            <span class="m-chip acc" style="position:relative"><span class="pin" style="left:0;top:0">4</span>+</span>
+            <span class="m-chip acc">&minus;</span><span class="m-chip">reset</span>
+            <span class="m-note" style="margin-left:auto">42% through recording</span>
+          </div>
+          <div class="m-bar"><i style="width:42%"></i></div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say">&ldquo;ก่อนจะไปเรื่อง AI หมอต้องเห็นของจริงก่อนครับ อันนี้คือสัญญาณคลื่นไฟฟ้าหัวใจดิบห้านาทีที่วัดมาจริงจากอุปกรณ์&rdquo;</p>
+      <p class="say"><i class="pin">1</i>&ldquo;แถบบนบอกครบเลยครับ อัตราสุ่มสัญญาณ 125 ครั้งต่อวินาที ผลที่ AI ตอบ ชีพจรเฉลี่ย คุณภาพสัญญาณ และคะแนนความมั่นใจ&rdquo;</p>
+      <p class="say"><i class="pin">2</i>&ldquo;จุดแดงบนยอดคลื่นคือ R-peak ครับ พูดง่ายๆ คือ<b>ตำแหน่งที่ระบบนับว่านี่คือหนึ่งการเต้น</b> ทุกอย่างที่ตามมาทีหลัง ทั้งค่าความแปรปรวนของจังหวะ ทั้งการวิเคราะห์รูปคลื่น ตั้งอยู่บนจุดพวกนี้หมด&rdquo;</p>
+      <p class="say">&ldquo;ตรงนี้เราเคยมีบั๊กนะครับ จุดมันเยื้องไปทางซ้ายนิดหนึ่ง เพราะตอนแปลงเลขตำแหน่งจากความถี่ที่โมเดลใช้ มาเป็นความถี่ของกราฟที่แสดง เราปัดเศษทิ้ง&rdquo;</p>
+      <p class="say">&ldquo;เราแก้แล้ว แล้ว<b>ไล่ตรวจกับการเต้นจริงหนึ่งพันห้าร้อยกว่าครั้ง</b> จุดที่ตรงยอดคลื่นเป๊ะขึ้นจากสี่สิบเปอร์เซ็นต์เป็นเจ็ดสิบกว่า และในเคสที่สัญญาณดี อยู่ที่เก้าสิบต้นๆ ถึงเกือบร้อยครับ&rdquo;</p>
+      <p class="say"><i class="pin">3</i>&ldquo;เส้นประแนวตั้งพวกนี้คือ<b>เส้นแบ่งหน้าต่างสิบวินาที</b> ครับ เพราะ AI ไม่ได้ดูทีเดียวห้านาที แต่ซอยเป็นท่อนละสิบวินาทีแล้วตัดสินทีละท่อน เดี๋ยวเราจะได้เห็นว่าแต่ละท่อนเห็นไม่ตรงกันตรงไหนบ้าง&rdquo;</p>
+      <p class="say"><i class="pin">4</i>&ldquo;หมอซูมเข้าไปดูการเต้นทีละครั้งได้ เลื่อนไปมาได้ มีแถบบอกว่าตอนนี้อยู่ตรงไหนของการบันทึก และเอาเมาส์ชี้จะบอกค่าความสูงของสัญญาณ ณ จุดนั้นด้วยครับ&rdquo;</p>
+      <p class="say">&ldquo;หัวใจสำคัญของบล็อกนี้มีข้อเดียวครับ — <b>หมอตรวจสอบ AI ได้ด้วยตาตัวเอง</b> ถ้าเดี๋ยว AI บอกว่าจังหวะรวนตรงไหน หมอกดกลับมาดูคลื่นตรงนั้นได้เลย&rdquo;</p>
+      <div class="src"><b>รายละเอียดวิศวกรรม:</b> ภาพรวมทั้งเซสชันถูกย่อเหลือสามพันจุดเพื่อให้โหลดไว แต่พอซูมเข้าไป ระบบจะไปดึงช่วงความละเอียดสูงของช่วงนั้นมาแสดงแทน ถ้าดึงไม่สำเร็จก็ถอยกลับมาใช้ภาพย่อ ไม่ทำให้หน้าพัง</div>
+    </div>
+  </div>
+</article>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">E</span>
+    <div class="scene-id"><h3>&sect;01 Clinical Attention<span class="prio keep">จุดพีค 1</span></h3><p>การ์ดเตือนที่คำนวณสดจากผลของเซสชันนี้</p></div>
+    <div class="scene-clock"><b>1:10</b><small>สะสม 3:15</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">&sect;01 Clinical Attention</p>
+      <div class="mock">
+        <div class="pad">
+          <div class="m-row" style="align-items:center"><span class="m-chip acc">01</span><span class="m-title">Clinical Attention</span></div>
+          <div class="m-flag w"><span class="pin" style="left:0;top:0">1</span><span>&#9888;<b>Borderline call &mdash; not clear-cut</b>AF 52% vs PAC 31% (margin 0.21, uncertainty 0.44)</span></div>
+          <div class="m-flag w"><span class="pin" style="left:0;top:0">2</span><span>&#9889;<b>3 windows disagree with the verdict</b>Windows #4, #9, #21 &mdash; paroxysmal pattern or motion?<br><span style="color:var(--accent)">Open ECG at 4 &rarr;</span></span></div>
+          <div class="m-flag i"><span class="pin" style="left:0;top:0">3</span><span>&#9878;<b>Decision is rhythm-driven</b>61% rhythm / 39% morphology (measured by ablation)<br><span style="color:var(--accent)">Composition &rarr;</span></span></div>
+          <div class="m-flag g"><span class="pin" style="left:0;top:0">4</span><span>&#12316;<b>HRV is consistent with AF</b>RMSSD 148 ms &middot; CV-RR 0.184<br><span style="color:var(--accent)">Poincar&eacute; &rarr;</span></span></div>
+          <div class="m-flag i"><span class="pin" style="left:0;top:0">5</span><span>&#10549;<b>Calibration lowered the raw confidence</b>raw 91% &rarr; calibrated 86%</span></div>
+          <div class="m-flag i"><span class="pin" style="left:0;top:0">6</span><span>&bull;<b>12 beats flagged abnormal</b>ตรวจรูปร่างการเต้นเหล่านี้ด้านล่าง</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say">&ldquo;ส่วนแรกชื่อ Clinical Attention ครับ ผมขอเวลาตรงนี้หน่อย เพราะเป็นส่วนที่ผมภูมิใจที่สุด&rdquo;</p>
+      <p class="say">&ldquo;ปกติ AI ทางการแพทย์จะพยายามทำให้ตัวเองดูน่าเชื่อที่สุดใช่ไหมครับ แต่เราออกแบบกลับกัน — <b>เราให้ AI เอาจุดอ่อนของตัวเองมาวางบนโต๊ะให้หมอดูก่อนเลย</b>&rdquo;</p>
+      <p class="say">&ldquo;การ์ดพวกนี้ไม่ได้เขียนไว้ตายตัวนะครับ มันคำนวณสดจากผลของเซสชันนี้ เซสชันไหนไม่มีปัญหา การ์ดก็ไม่ขึ้น&rdquo;</p>
+      <p class="say"><i class="pin">1</i>&ldquo;ใบแรก <b>ความเด็ดขาดของคำตอบ</b> ระบบเอาคำตอบอันดับหนึ่งลบอันดับสอง ได้ค่าห่าง <span class="blank">[อ่านเลข]</span> ถ้าห่างกันน้อยกว่าศูนย์จุดสามห้า มันจะขึ้นเตือนสีเหลืองว่าก้ำกึ่ง แปลว่า<b>คำตอบอันดับสองก็ยังลุ้นอยู่</b> หมอควรดูหลักฐานอื่นประกอบ&rdquo;</p>
+      <p class="say"><i class="pin">2</i>&ldquo;ใบนี้สำคัญมากครับ <b>หน้าต่างที่เห็นไม่ตรงกัน</b> จำที่ผมบอกได้ไหมครับว่าสัญญาณถูกซอยเป็นท่อนละสิบวินาที ระบบบอกว่ามี <span class="blank">[N]</span> ท่อนที่ตอบไม่เหมือนผลสรุป&rdquo;</p>
+      <p class="say">&ldquo;ทางคลินิกอ่านได้สองแบบครับ — อาจเป็นภาวะที่เป็นๆ หายๆ ซึ่งมีความหมายจริง หรืออาจเป็นแค่คนไข้ขยับตัวตอนนั้น <b>แต่ไม่ว่าจะแบบไหน หมอควรได้เห็น</b>&rdquo;</p>
+      <div class="act">คลิกการ์ดใบนี้ — หน้าจอจะเลื่อนกลับขึ้นไปที่กราฟ ECG แล้วกระโดดไปตรงหน้าต่างนั้น</div>
+      <p class="say">&ldquo;และถ้าหมอสงสัย <b>กดได้เลยครับ</b> ระบบจะพากลับไปที่คลื่นตรงวินาทีนั้นให้ทันที ผมเรียกมันว่า<b>หลักฐานที่กดตามไปดูได้</b> ไม่ใช่แค่คำกล่าวอ้าง&rdquo;</p>
+      <p class="say"><i class="pin">3</i>&ldquo;ใบนี้บอกว่า <b>AI ใช้อะไรตัดสิน</b> ระหว่างจังหวะการเต้น กับรูปร่างของคลื่น เดี๋ยวผมขยายให้ฟังใน &sect;04 ว่าเลขนี้วัดมายังไง&rdquo;</p>
+      <p class="say"><i class="pin">4</i>&ldquo;ใบนี้คือค่าความแปรปรวนของจังหวะครับ ถ้าค่ากระจายของช่วงห่างระหว่างการเต้นเกินศูนย์จุดหนึ่งสอง ระบบจะบอกว่าจังหวะไม่สม่ำเสมอ&rdquo;</p>
+      <p class="say">&ldquo;และถ้าผลหลักเป็นหัวใจห้องบนสั่นพลิ้วอยู่แล้ว การ์ดใบนี้จะขึ้นเป็น<b>สีเขียว</b> ครับ เพราะแปลว่าหลักฐานสอดคล้องกับคำตอบ ไม่ใช่ขัดกัน&rdquo;</p>
+      <p class="say"><i class="pin">5</i>&ldquo;ใบนี้บอกว่าการปรับความมั่นใจ ดันค่าขึ้นหรือกดค่าลงเท่าไหร่ ระบบจะขึ้นการ์ดนี้ก็ต่อเมื่อมันขยับเกินสามเปอร์เซ็นต์ ไม่งั้นจะรกเปล่าๆ ครับ&rdquo;</p>
+      <p class="say"><i class="pin">6</i>&ldquo;ใบสุดท้ายคือจำนวนการเต้นที่ถูกตีธงว่ารูปร่างผิดปกติ กดแล้วพาลงไปดูรายละเอียดข้างล่างได้เลย&rdquo;</p>
+      <p class="say">&ldquo;สังเกตสีนะครับ — <b>เหลืองคือต้องทบทวน ฟ้าคือคำอธิบายประกอบ เขียวคือหลักฐานที่สนับสนุนคำตอบ</b> มีคำอธิบายสีกำกับไว้ใต้กล่องด้วยครับ&rdquo;</p>
+      <div class="src"><b>ที่มาของทุกใบ:</b> ค่าห่างมาจากความน่าจะเป็นระดับเซสชันหลังปรับ &middot; หน้าต่างที่เห็นต่างมาจากการเทียบผลรายหน้าต่างกับผลสรุป &middot; ค่าความแปรปรวนเป็นค่าเฉลี่ยของทุกหน้าต่าง &middot; จำนวนการเต้นผิดปกติเป็นผลรวมจากทุกหน้าต่าง — ไม่มีค่าไหนเขียนตายตัวไว้ในหน้าเว็บเลยครับ</div>
+      <div class="ask"><b>ถ้าโดนถามว่า &ldquo;ทำไมต้องโชว์จุดอ่อนตัวเอง ไม่กลัวดูไม่น่าเชื่อถือเหรอ&rdquo;:</b> ผมคิดว่ากลับกันครับ ระบบที่บอกว่ามั่นใจเต็มร้อยทุกเคสต่างหากที่หมอไม่กล้าใช้ ระบบที่บอกได้ว่าเคสไหนตัวเองไม่ชัวร์ คือระบบที่หมอเอาไปวางแผนงานต่อได้จริง</div>
+    </div>
+  </div>
+</article>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">F</span>
+    <div class="scene-id"><h3>&sect;02 Decision Trace<span class="prio keep">จุดพีค 2</span></h3><p>8 ขั้นตอน คลิกได้ทุกกล่อง</p></div>
+    <div class="scene-clock"><b>1:15</b><small>สะสม 4:30</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">&sect;02 Decision Trace</p>
+      <div class="mock">
+        <div class="pad">
+          <div class="m-row" style="align-items:center"><span class="m-chip acc">02</span><span class="m-title">Decision Trace</span></div>
+          <div class="m-trace">
+            <div class="m-node"><span class="pin" style="left:0;top:0">1</span><b>Raw ECG</b><i>30</i></div>
+            <div class="m-node"><b>R-peaks</b><i>438</i></div>
+            <div class="m-node"><b>Morph</b><i>62%</i></div>
+            <div class="m-node"><b>Rhythm</b><i>91%</i></div>
+            <div class="m-node on"><span class="pin" style="left:0;top:0">2</span><b>Fusion</b><i>20-D</i></div>
+            <div class="m-node"><span class="pin" style="left:0;top:0">3</span><b>Calib</b><i>86%</i></div>
+            <div class="m-node"><b>Decision</b><i>AF</i></div>
+            <div class="m-node"><b>Safety</b><i>PASS</i></div>
+          </div>
+          <div class="m-box">
+            <span class="m-lab">Fusion &mdash; stage detail</span>
+            <p class="m-note" style="position:relative"><span class="pin" style="left:-4px;top:2px">4</span><b>คำอธิบายประกอบ</b> — รวมหลักฐาน 2 ชุด (จังหวะ 4 ตัว + รูปคลื่น 16 ตัว) แล้วให้ตัวตัดสินรวมประมวลผล</p>
+            <div class="m-row" style="margin-top:5px">
+              <div class="m-box" style="background:var(--surface)"><span class="m-lab">Rhythm block</span><span class="m-sm">4-D</span></div>
+              <div class="m-box" style="background:var(--surface)"><span class="m-lab">Morph block</span><span class="m-sm">16-D</span></div>
+              <div class="m-box" style="background:var(--surface)"><span class="m-lab">Rhythm contrib</span><span class="m-sm">61%</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say">&ldquo;ส่วนที่สองครับ Decision Trace — อันนี้คือการเปิดกล่องดำทั้งกล่องให้ดูเลย&rdquo;</p>
+      <p class="say">&ldquo;แปดกล่องนี้คือเส้นทางของข้อมูลตั้งแต่ต้นจนจบ ผมอ่านให้ฟังนะครับ <b>สัญญาณดิบ ไป หาการเต้น ไป ดูรูปคลื่น ไป ดูจังหวะ ไป รวมหลักฐาน ไป ปรับความมั่นใจ ไป ตัดสิน ไป ตรวจความปลอดภัย</b>&rdquo;</p>
+      <p class="say">&ldquo;และทุกกล่อง<b>คลิกได้</b>ครับ กดปุ๊บมันจะกางตัวเลขจริงของขั้นนั้นออกมาให้ดู&rdquo;</p>
+      <div class="act">คลิกกล่องแรก Raw ECG</div>
+      <p class="say"><i class="pin">1</i>&ldquo;กล่องแรกบอกว่าสัญญาณถูกซอยได้กี่หน้าต่าง คุณภาพระดับไหน และผ่านชุดเตรียมข้อมูลเวอร์ชันอะไร — ก่อนเข้าโมเดล สัญญาณจะถูกกรองคลื่นรบกวนและปรับให้เป็นมาตรฐานเดียวกันหมดครับ&rdquo;</p>
+      <div class="act">คลิกกล่อง Fusion</div>
+      <p class="say"><i class="pin">2</i>&ldquo;ผมขอกดที่ขั้นรวมหลักฐาน อันนี้คือหัวใจของสถาปัตยกรรมเราครับ&rdquo;</p>
+      <p class="say">&ldquo;เรามีโมเดลสองตัวมองคนละมุม ตัวแรกดู<b>จังหวะ</b> ให้ผลออกมาสี่ตัวเลข ตัวที่สองดู<b>รูปร่างคลื่น</b> ให้ผลออกมาสิบหกตัวเลข เอามาต่อกันได้เวกเตอร์ยี่สิบมิติ แล้วส่งให้โมเดลตัวที่สามเป็นคนตัดสินรวม&rdquo;</p>
+      <p class="say">&ldquo;ทำไมต้องแยกครับ — เพราะ<b>โรคคนละแบบทิ้งร่องรอยคนละที่</b> หัวใจห้องบนสั่นพลิ้วเห็นชัดที่จังหวะ ส่วนการเต้นแทรกเห็นชัดที่รูปคลื่น ถ้าใช้โมเดลเดียวมองด้านเดียว จะพลาดอีกด้านเสมอ&rdquo;</p>
+      <div class="act">คลิกกล่อง Calibrated</div>
+      <p class="say"><i class="pin">3</i>&ldquo;ขั้นนี้เป็นขั้นที่ผมอยากเน้นครับ <b>การปรับความมั่นใจ</b>&rdquo;</p>
+      <p class="say">&ldquo;โมเดล deep learning มีนิสัยเสียอย่างหนึ่งคือ<b>มั่นใจเกินจริง</b> บอกเก้าสิบห้า แต่ถูกจริงเจ็ดสิบ เราเลยใส่ขั้นตอนดัดความมั่นใจให้ตรงกับความเป็นจริง <b>และค่าที่ระบบใช้ตัดสินจริง คือค่าหลังปรับเสมอ</b> ไม่ใช่ค่าดิบครับ&rdquo;</p>
+      <p class="say"><i class="pin">4</i>&ldquo;อีกอย่างที่อยากให้สังเกต ทุกขั้นมี<b>คำอธิบายเป็นภาษาไทย</b>กำกับไว้ เพราะคนใช้จริงคือหมอ ไม่ใช่วิศวกร AI หมอไม่จำเป็นต้องรู้ชื่อเทคนิค แต่ต้องรู้ว่าขั้นนี้ทำอะไรกับข้อมูลของคนไข้เขา&rdquo;</p>
+      <div class="src"><b>ที่มา:</b> เลขในทุกกล่องดึงจากผลจริงของเซสชัน — จำนวนหน้าต่าง จำนวนการเต้น ค่าความผิดปกติของ P/QRS/T ความน่าจะเป็นดิบและหลังปรับ ค่าห่าง ค่าความลังเล เลขเวอร์ชันสัญญา และรายชื่อด่านที่ตก</div>
+      <div class="ask"><b>ถ้าโดนถามว่า &ldquo;16 มิติของรูปคลื่นมีอะไรบ้าง&rdquo;:</b> เป็นจำนวนการเต้นในหน้าต่างนั้นหนึ่งตัว บวกสถิติของคลื่น P, QRS และ T อย่างละห้าตัวครับ — ค่าสูงสุด ค่าเฉลี่ย ค่าเฉลี่ยสามอันดับแรก จำนวนที่นับได้ และสัดส่วนที่ผิดปกติ</div>
+    </div>
+  </div>
+</article>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">G</span>
+    <div class="scene-id"><h3>&sect;03 Temporal Evidence<span class="prio cut">ตัดได้</span></h3><p>กราฟรายหน้าต่าง + Poincar&eacute; plot</p></div>
+    <div class="scene-clock"><b>0:50</b><small>สะสม 5:20</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">&sect;03 Temporal Evidence</p>
+      <div class="mock">
+        <div class="pad">
+          <div class="m-row" style="align-items:center"><span class="m-chip acc">03</span><span class="m-title">Temporal Evidence</span></div>
+          <div class="m-box"><span class="pin" style="left:0;top:0">1</span>
+            <span class="m-lab">Per-window class probability</span>
+            <svg viewBox="0 0 220 62" style="width:100%;height:62px">
+              <line x1="14" y1="8" x2="200" y2="8" stroke="var(--line-2)"/><line x1="14" y1="30" x2="200" y2="30" stroke="var(--line-2)"/><line x1="14" y1="52" x2="200" y2="52" stroke="var(--line-2)"/>
+              <path d="M14 20 L40 14 L66 26 L92 12 L118 18 L144 10 L170 22 L196 14" fill="none" stroke="#E38200" stroke-width="2.4"/>
+              <path d="M14 44 L40 48 L66 38 L92 50 L118 45 L144 51 L170 40 L196 47" fill="none" stroke="#1C6DD0" stroke-width="1.2"/>
+              <path d="M14 50 L40 51 L66 46 L92 52 L118 49 L144 52 L170 48 L196 51" fill="none" stroke="#0C9E6E" stroke-width="1.2"/>
+              <text x="202" y="17" font-size="7" fill="#E38200">AF</text>
+              <text x="202" y="50" font-size="7" fill="#1C6DD0">Normal</text>
+            </svg>
+            <span class="m-note">hover ดูค่า &middot; คลิกเพื่อกระโดดไป ECG</span>
+          </div>
+          <div class="m-box"><span class="pin" style="left:0;top:0">2</span>
+            <span class="m-lab">Poincar&eacute; plot</span>
+            <svg viewBox="0 0 220 76" style="width:100%;height:76px">
+              <line x1="70" y1="66" x2="152" y2="66" stroke="var(--line)"/><line x1="70" y1="6" x2="70" y2="66" stroke="var(--line)"/>
+              <line x1="70" y1="66" x2="150" y2="8" stroke="var(--line-2)" stroke-dasharray="3 3"/>
+              <g fill="#E38200" opacity=".45">
+                <circle cx="92" cy="48" r="2.6"/><circle cx="105" cy="40" r="2.6"/><circle cx="118" cy="30" r="2.6"/>
+                <circle cx="99" cy="26" r="2.6"/><circle cx="126" cy="46" r="2.6"/><circle cx="112" cy="52" r="2.6"/>
+                <circle cx="86" cy="34" r="2.6"/><circle cx="132" cy="22" r="2.6"/><circle cx="120" cy="58" r="2.6"/>
+                <circle cx="140" cy="38" r="2.6"/><circle cx="95" cy="58" r="2.6"/><circle cx="108" cy="18" r="2.6"/>
+              </g>
+              <text x="74" y="14" font-size="7" fill="var(--muted)">กระจายเป็นพัด = AF</text>
+              <text x="86" y="74" font-size="6.5" fill="var(--muted)">R-R n (ms)</text>
+            </svg>
+            <span class="m-note">SD1 68 ms &middot; SD2 142 ms &middot; n = 438 beats</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say">&ldquo;ส่วนที่สามคือหลักฐานด้านเวลาครับ มีสองกราฟ&rdquo;</p>
+      <p class="say"><i class="pin">1</i>&ldquo;กราฟซ้ายคือ<b>ความน่าจะเป็นของทั้งสี่ภาวะ ไล่ไปทุกหน้าต่าง</b>ตลอดห้านาที เส้นที่หนากว่าเพื่อนคือผลหลักของเซสชันนี้ครับ ระบบเน้นให้อัตโนมัติตามคำตอบ ไม่ได้ล็อกไว้ที่คลาสใดคลาสหนึ่ง&rdquo;</p>
+      <p class="say">&ldquo;อ่านแบบนี้ครับ — ถ้าเส้นนี้สูงคงที่ทั้งแถบ แปลว่าเป็นต่อเนื่องทั้งการวัด แต่ถ้ามันขึ้นๆ ลงๆ แปลว่าเป็นช่วงๆ ซึ่งทางคลินิกความหมายคนละเรื่องเลย&rdquo;</p>
+      <div class="act">เอาเมาส์ชี้ดูค่า แล้วคลิกหนึ่งจุด</div>
+      <p class="say">&ldquo;ชี้ดูค่ารายหน้าต่างได้ และคลิกเพื่อกระโดดไปดูคลื่นจริงตรงนั้นได้เหมือนเดิมครับ&rdquo;</p>
+      <p class="say"><i class="pin">2</i>&ldquo;กราฟขวาคือ Poincar&eacute; plot ครับ อันนี้ไม่ใช่ของที่เราคิดเอง เป็น<b>เครื่องมือมาตรฐานทางคลินิก</b>ที่ใช้ดูความแปรปรวนของจังหวะหัวใจ&rdquo;</p>
+      <p class="say">&ldquo;วิธีอ่านง่ายมากครับ แต่ละจุดคือคู่ของช่วงห่างระหว่างการเต้น แกนนอนคือครั้งนี้ แกนตั้งคือครั้งถัดไป <b>ถ้าจังหวะสม่ำเสมอ จุดจะกระจุกเป็นก้อนเดียว แต่ถ้าหัวใจเต้นรวน จุดจะกระจายเป็นพัด</b> ซึ่งเป็นลายเซ็นของภาวะหัวใจห้องบนสั่นพลิ้ว&rdquo;</p>
+      <p class="say">&ldquo;ใต้กราฟมีค่าสองตัว ตัวแรกคือความรวนแบบเต้นต่อเต้น ตัวที่สองคือความรวนระยะยาว <b>ถ้าสูงทั้งคู่คือเข้าได้กับ AF</b> ครับ&rdquo;</p>
+      <div class="src"><b>ที่มา:</b> ช่วงห่างระหว่างการเต้นคำนวณจากเวลาของการเต้นจริงที่เก็บในฐานข้อมูล และคัดเฉพาะช่วงที่อยู่ระหว่าง 0.3 ถึง 2.0 วินาที เพื่อไม่ให้การเต้นที่ตรวจจับพลาดมาป่วนรูปกราฟ — เซสชันเก่าที่ไม่มีข้อมูลรายการเต้น กราฟนี้จะขึ้นข้อความว่าไม่มีข้อมูล ไม่ใช่วาดกราฟเปล่าหลอกตา</div>
+    </div>
+  </div>
+</article>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">H</span>
+    <div class="scene-id"><h3>&sect;04 Composition &amp; Safety<span class="prio keep">จุดพีค 3</span></h3><p>ablation &middot; ค่าดิบเทียบค่าปรับ &middot; 4 ด่าน</p></div>
+    <div class="scene-clock"><b>1:30</b><small>สะสม 6:50</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">&sect;04 Decision Composition &amp; Safety</p>
+      <div class="mock">
+        <div class="pad">
+          <div class="m-row" style="align-items:center"><span class="m-chip acc">04</span><span class="m-title">Decision Composition &amp; Safety</span></div>
+          <div class="m-box">
+            <div class="m-row" style="align-items:center">
+              <span class="m-lab">Modality contribution</span>
+              <span class="m-chip good" style="margin-left:auto; position:relative"><span class="pin" style="left:0;top:0">1</span>measured (ablation)</span>
+            </div>
+            <span class="m-val" style="margin:4px 0">61% <span style="font-size:10px; font-weight:400; color:var(--muted)">rhythm-driven</span></span>
+            <div class="m-split"><i style="width:61%; background:var(--accent)"></i><i style="width:39%; background:var(--inset)"></i></div>
+            <span class="m-note">Rhythm 61% &middot; Morphology 39%</span>
+          </div>
+          <div class="m-box"><span class="pin" style="left:0;top:0">2</span>
+            <span class="m-lab">Raw vs calibrated</span>
+            <div class="m-row" style="align-items:center; margin-top:5px"><span class="m-note" style="width:40px">AF</span><div class="m-track"><i style="width:86%; background:#E38200"></i><u style="left:91%"></u></div></div>
+            <div class="m-row" style="align-items:center; margin-top:4px"><span class="m-note" style="width:40px">Normal</span><div class="m-track"><i style="width:8%; background:#1C6DD0"></i><u style="left:5%"></u></div></div>
+            <span class="m-note">แท่ง = ค่าที่ใช้ตัดสิน &middot; ขีด = ค่าดิบก่อนปรับ</span>
+          </div>
+          <div class="m-box">
+            <div class="m-row" style="align-items:center">
+              <span class="m-lab">Clinical Safety Gate</span>
+              <span class="m-chip good" style="margin-left:auto">ALL PASSED</span>
+            </div>
+            <span class="m-chip warn" style="display:inline-block; margin:5px 0; position:relative"><span class="pin" style="left:0;top:0">4</span>uncertainty 0.31 &middot; indicator only, not a gate</span>
+            <div class="m-gate"><span class="pin" style="left:-8px;top:8px">3</span><span>Signal flatline</span><span class="m-chip good">PASSED</span><em>std &ge; 0.05</em></div>
+            <div class="m-gate"><span>Mobile SQI</span><span class="m-chip good">PASSED</span><em>&ge; 0.60</em></div>
+            <div class="m-gate"><span>Beat count</span><span class="m-chip good">PASSED</span><em>&ge; 3</em></div>
+            <div class="m-gate"><span>Morphology stability</span><span class="m-chip good">PASSED</span><em>&ge; 0.35</em></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say">&ldquo;ส่วนที่สี่ครับ อันนี้ยาวหน่อย แต่เป็นส่วนที่ผมอยากให้เวลามากที่สุด&rdquo;</p>
+      <p class="say">&ldquo;ซ้ายมือ ตอบคำถามว่า <b>AI ใช้อะไรตัดสินเคสนี้</b> ระหว่างจังหวะการเต้น กับรูปร่างของคลื่น เคสนี้ออกมาที่ <span class="blank">[อ่านสองเลข]</span>&rdquo;</p>
+      <p class="say"><i class="pin">1</i>&ldquo;ป้ายเล็กๆ ตรงนี้แหละครับที่สำคัญ เขียนว่า <b>measured by ablation</b> แปลว่าเลขนี้เรา<b>วัดเอา ไม่ได้เขียนตายตัวไว้</b>&rdquo;</p>
+      <p class="say">&ldquo;วิธีวัดคือแบบนี้ครับ เรารันโมเดลตัวรวมสามรอบ&rdquo;</p>
+      <p class="say">&ldquo;<b>รอบแรก</b> ใส่ข้อมูลครบทั้งยี่สิบมิติ ดูว่าความน่าจะเป็นของคลาสที่ชนะได้เท่าไหร่ <b>รอบสอง</b> เราปิดข้อมูลฝั่งจังหวะทิ้ง แทนที่ด้วยค่าที่แปลว่าไม่มีความเห็น แล้วดูว่าคะแนนตกลงเท่าไหร่ <b>รอบสาม</b> ทำแบบเดียวกันกับฝั่งรูปคลื่น&rdquo;</p>
+      <p class="say">&ldquo;<b>ฝั่งไหนพอเอาออกแล้วคะแนนร่วงแรงกว่า แปลว่าฝั่งนั้นสำคัญกว่า</b> แล้วเราเอาสองค่านั้นมาเทียบสัดส่วนกัน ได้เป็นเลขที่เห็นครับ&rdquo;</p>
+      <p class="say">&ldquo;ผมขอเล่าตรงๆ นะครับ ตอนแรกเราไม่ได้ทำแบบนี้ เราใช้ค่าคงที่ตายตัวตามผลวินิจฉัย เจอ AF ก็ใส่ค่าหนึ่ง เจอ PVC ก็ใส่อีกค่าหนึ่ง <b>ซึ่งมันคือการเล่าเรื่อง ไม่ใช่การวัด</b> เราเลยรื้อทิ้งแล้วทำใหม่ ตอนนี้คนไข้แต่ละคนได้เลขไม่เหมือนกัน เพราะมันวัดจากข้อมูลของคนนั้นจริงๆ&rdquo;</p>
+      <p class="say">&ldquo;และถ้าวันไหนวัดไม่ได้ ป้ายมันจะเปลี่ยนเป็นคำว่า <b>prior</b> เองครับ เพื่อไม่ให้หมอเข้าใจผิดว่าเป็นค่าที่วัดมา&rdquo;</p>
+      <p class="say"><i class="pin">2</i>&ldquo;ขวามือคือความโปร่งใสของการปรับความมั่นใจครับ <b>แท่งสีคือค่าที่ใช้ตัดสินจริง ส่วนขีดดำคือค่าดิบที่โมเดลพ่นออกมาก่อนปรับ</b> วางซ้อนกันในแถบเดียว หมอเห็นทันทีว่าแต่ละคลาสถูกดันขึ้นหรือกดลงเท่าไหร่ — เราไม่ซ่อนค่าดิบครับ&rdquo;</p>
+      <div class="act">เลื่อนลงมาที่ Clinical Safety Gate แล้วพูดช้าลง</div>
+      <p class="say">&ldquo;และนี่คือส่วนสุดท้ายของบล็อกนี้ ด่านความปลอดภัยครับ&rdquo; <span class="pause">หยุด</span></p>
+      <p class="say">&ldquo;เราตั้งกฎไว้ตั้งแต่ต้นว่า <b>AI ต้องมีสิทธิ์ปฏิเสธที่จะตอบ</b> เพราะในทางการแพทย์ การเดามั่วอันตรายกว่าการบอกว่าตอบไม่ได้ครับ&rdquo;</p>
+      <p class="say"><i class="pin">3</i>&ldquo;มีสี่ด่าน และทั้งสี่ด่านนี้<b>เป็นกฎตายตัว ไม่ใช่ AI ตัดสิน</b>&rdquo;</p>
+      <p class="say">&ldquo;<b>ด่านหนึ่ง</b> สัญญาณต้องไม่แบนราบ คือต้องมีการแกว่งจริง ไม่ใช่เส้นตรง <b>ด่านสอง</b> คะแนนคุณภาพสัญญาณที่มือถือประเมินตอนวัด ต้องไม่ต่ำกว่าศูนย์จุดหก <b>ด่านสาม</b> ต้องตรวจเจอการเต้นอย่างน้อยสามครั้ง <b>ด่านสี่</b> รูปคลื่นต้องนิ่งพอ ไม่ใช่เปลี่ยนรูปมั่วทุกการเต้น&rdquo;</p>
+      <p class="say">&ldquo;<b>ผลจะถูกปฏิเสธก็ต่อเมื่อสี่ด่านนี้ตกเท่านั้นครับ ไม่มีเงื่อนไขอื่นแอบอยู่</b>&rdquo;</p>
+      <p class="say"><i class="pin">4</i>&ldquo;อันนี้อยากให้สังเกตเป็นพิเศษ ป้ายเหลืองนี้คือค่าความลังเลของโมเดล และเราเขียนกำกับไว้ตรงๆ เลยว่า <b>เป็นแค่ตัวชี้วัด ไม่ใช่ด่าน</b>&rdquo;</p>
+      <p class="say">&ldquo;ทำไมต้องเขียนครับ — เพราะถ้าเราแอบให้ค่านี้ปฏิเสธผลด้วย <b>สัญญาที่เราประกาศไว้กับพฤติกรรมจริงของระบบจะไม่ตรงกัน</b> เราถือว่าอันนั้นคือการโกหกผู้ใช้ ค่านี้จึงมีหน้าที่เดียวคือเตือนให้หมอใช้วิจารณญาณเพิ่ม&rdquo;</p>
+      <div class="src"><b>รายละเอียดเวลาโดนขุด:</b> ค่าที่ใช้แทนตอนปิดข้อมูลก็เลือกมาอย่างมีเหตุผลครับ ฝั่งจังหวะใช้ค่าที่แปลว่าเดาเท่ากันทั้งสี่คลาส ส่วนฝั่งรูปคลื่นใช้ค่าเดียวกับที่ระบบเติมให้เวลาข้อมูลหาย — เราไม่ได้ใส่ศูนย์มั่วๆ ซึ่งจะทำให้โมเดลเจอค่าที่ไม่เคยเห็นตอนเทรน</div>
+      <div class="ask"><b>ถ้าเจอเซสชันที่ขึ้น NOT RECORDED สีเทา:</b> อันนี้คือเซสชันเก่าที่บันทึกก่อนระบบเก็บผลรายด่านครับ ระบบจะประเมินย้อนหลังเท่าที่ข้อมูลยังเหลือ ด่านที่ไม่มีอะไรให้ตรวจแล้วจะขึ้นว่าไม่ได้บันทึก — ตรงนี้เราเคยเขียนผิดให้มันขึ้นว่าผ่านหมด ทั้งที่ผลถูกปฏิเสธ ซึ่งขัดแย้งกันเอง เราแก้แล้ว เพราะ<b>ระบบต้องยอมบอกว่าไม่รู้ ดีกว่าโกหกว่าผ่าน</b></div>
+    </div>
+  </div>
+</article>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">I</span>
+    <div class="scene-id"><h3>&sect;05 รูปคลื่นรายการเต้น + ตารางรายบีต<span class="prio cut">ตัดได้</span></h3><p>P / QRS / T และปุ่ม View all beats</p></div>
+    <div class="scene-clock"><b>0:55</b><small>สะสม 7:45</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">&sect;05 Beat-level Morphology</p>
+      <div class="mock">
+        <div class="pad">
+          <div class="m-row" style="align-items:center"><span class="m-chip acc">05</span><span class="m-title">Beat-level Morphology</span></div>
+          <div class="m-row">
+            <div class="m-box"><span class="pin" style="left:0;top:0">1</span>
+              <div class="m-row" style="align-items:center"><span class="m-sm" style="font-weight:700">P</span><span class="m-chip good" style="margin-left:auto">Normal</span></div>
+              <span class="m-val" style="font-size:13px">54.2%</span>
+              <div class="m-bar"><i style="width:54%; background:var(--ink-2)"></i><span style="position:absolute; left:80%; top:-2px; bottom:-2px; width:2px; background:var(--ink)"></span></div>
+              <span class="m-note">threshold 80.0%</span>
+            </div>
+            <div class="m-box">
+              <div class="m-row" style="align-items:center"><span class="m-sm" style="font-weight:700">QRS</span><span class="m-chip good" style="margin-left:auto">Normal</span></div>
+              <span class="m-val" style="font-size:13px">62.8%</span>
+              <div class="m-bar"><i style="width:63%; background:var(--ink-2)"></i><span style="position:absolute; left:95%; top:-2px; bottom:-2px; width:2px; background:var(--ink)"></span></div>
+              <span class="m-note">threshold 95.0%</span>
+            </div>
+            <div class="m-box">
+              <div class="m-row" style="align-items:center"><span class="m-sm" style="font-weight:700">T</span><span class="m-chip good" style="margin-left:auto">Normal</span></div>
+              <span class="m-val" style="font-size:13px">78.1%</span>
+              <div class="m-bar"><i style="width:78%; background:var(--ink-2)"></i><span style="position:absolute; left:95%; top:-2px; bottom:-2px; width:2px; background:var(--ink)"></span></div>
+              <span class="m-note">threshold 95.0%</span>
+            </div>
+          </div>
+          <div class="m-row" style="align-items:center">
+            <span class="m-chip acc" style="position:relative"><span class="pin" style="left:0;top:0">2</span>View all beats &rarr;</span>
+            <span class="m-note" style="margin-left:auto">12 beats flagged abnormal</span>
+          </div>
+          <div class="m-box" style="padding:5px">
+            <table class="m-tbl">
+              <thead><tr><th>#</th><th>Time</th><th>P</th><th>QRS</th><th>T</th><th>Label</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>0 ms</td><td>0.41</td><td>0.55</td><td>0.72</td><td style="color:var(--good)">Normal</td></tr>
+                <tr><td>2</td><td>688 ms</td><td>0.88</td><td>0.61</td><td>0.79</td><td style="color:var(--crit)">Abnormal</td></tr>
+                <tr><td>3</td><td>1352 ms</td><td>0.38</td><td>0.52</td><td>0.70</td><td style="color:var(--good)">Normal</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say"><i class="pin">1</i>&ldquo;ส่วนที่ห้าลงลึกถึง<b>รูปร่างของการเต้นทีละครั้ง</b>ครับ แบ่งตามสรีรวิทยาเป็นสามคลื่น — คลื่น P คือหัวใจห้องบนบีบตัว QRS คือห้องล่างบีบตัว และ T คือช่วงคลายตัว&rdquo;</p>
+      <p class="say">&ldquo;แต่ละอันมีเส้นเกณฑ์ขีดไว้บนแถบเลยครับ <b>P ที่แปดสิบ ส่วน QRS กับ T ที่เก้าสิบห้า</b> ค่าพวกนี้เราหามาจากชุดข้อมูลตรวจสอบ ไม่ได้ตั้งลอยๆ และเราบังคับให้เลขชุดนี้ตรงกันทุกที่ ตั้งแต่ไฟล์ตั้งค่า ฝั่งเซิร์ฟเวอร์ หน้าเว็บ ไปจนถึงในรายงาน PDF&rdquo;</p>
+      <p class="say">&ldquo;เคสนี้ทั้งสามค่าอยู่<b>ต่ำกว่าเกณฑ์</b>ครับ ซึ่งพอดีกับที่ระบบบอกไปก่อนหน้าว่าคำตอบนี้ตัดสินจากจังหวะ ไม่ใช่รูปคลื่น <b>หลักฐานคนละส่วน แต่ชี้ไปทางเดียวกัน</b>&rdquo;</p>
+      <div class="act">กดปุ่ม View all beats</div>
+      <p class="say"><i class="pin">2</i>&ldquo;ถ้าหมอยังไม่พอใจ กดดูทุกการเต้นได้ครับ&rdquo;</p>
+      <p class="say">&ldquo;ตารางนี้ลิสต์ทุกการเต้นในเซสชัน มีเวลาที่เกิด ค่าความผิดปกติของคลื่น P QRS T แยกกันคนละคอลัมน์ ผลตัดสินของการเต้นนั้น และคุณภาพ&rdquo;</p>
+      <p class="say">&ldquo;<b>นี่คือระดับที่หมอเอาไปเถียงกับ AI ได้จริง</b>ครับ ไม่ใช่แค่ดูสวยๆ — ถ้าหมอไม่เห็นด้วยกับผล หมอชี้ได้เลยว่าไม่เห็นด้วยที่การเต้นครั้งไหน&rdquo;</p>
+      <p class="say">&ldquo;และถ้าเปิดตารางจากหน้าต่างใดหน้าต่างหนึ่ง ด้านบนจะมีข้อมูลของหน้าต่างนั้นให้ครบ ทั้งความน่าจะเป็นสี่คลาส ทั้งค่าจังหวะละเอียด และค่าความลังเลกับความสม่ำเสมอของหน้าต่างนั้นครับ&rdquo;</p>
+      <div class="src"><b>เกร็ดที่พูดได้ถ้ามีเวลา:</b> ตอนแรกตารางนี้ขึ้นว่าผิดปกติแทบทุกการเต้น เพราะโค้ดตอนคำนวณยังใช้เกณฑ์ชุดเก่าซึ่งต่ำกว่ามาก พอเกณฑ์คลื่น T อยู่ที่ 0.775 ค่าปกติราว 0.78 ก็ติดธงหมด เราแก้เกณฑ์แล้วไล่คำนวณค่าเดิมใหม่ทั้งฐานข้อมูล จากติดธงหมื่นห้า เหลือสามพันกว่า — <b>ค่านี้ใช้แสดงผลอย่างเดียว ไม่มีผลต่อการตัดสินหรือด่านความปลอดภัย</b></div>
+    </div>
+  </div>
+</article>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">J</span>
+    <div class="scene-id"><h3>&sect;06 ที่มาของผล + คำสงวนสิทธิ์<span class="prio keep">ห้ามตัด</span></h3><p>ปิดท้ายหน้าด้วยความซื่อสัตย์</p></div>
+    <div class="scene-clock"><b>0:35</b><small>สะสม 8:20</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">&sect;06 AI Provenance</p>
+      <div class="mock">
+        <div class="pad">
+          <div class="m-row" style="align-items:center"><span class="m-chip acc">06</span><span class="m-title">AI Provenance</span></div>
+          <div class="m-card-grid">
+            <div class="m-box"><span class="pin" style="left:0;top:0">1</span><span class="m-lab">Model version</span><span class="m-sm" style="font-family:var(--mono)">v1.0.0</span></div>
+            <div class="m-box"><span class="m-lab">Decision contract</span><span class="m-sm" style="font-family:var(--mono)">round7</span></div>
+            <div class="m-box"><span class="m-lab">Safety gate</span><span class="m-sm" style="font-family:var(--mono)">nb17-v1</span></div>
+            <div class="m-box"><span class="pin" style="left:0;top:0">2</span><span class="m-lab">Artifact SHA-256</span><span class="m-sm" style="font-family:var(--mono)">b1b479b4&hellip;</span></div>
+          </div>
+          <div class="m-box" style="background:var(--warn-bg); border-color:transparent">
+            <span class="pin" style="left:0;top:0">3</span>
+            <span class="m-note" style="color:var(--warn)"><b>Engineering / research prototype &mdash; not a certified medical device.</b> This dashboard supports, and never replaces, the physician&rsquo;s own diagnosis.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say"><i class="pin">1</i>&ldquo;ส่วนสุดท้ายของหน้าคือ<b>ที่มาของผล</b>ครับ ผลใบนี้ผลิตโดยโมเดลเวอร์ชันไหน ใช้สัญญาการตัดสินใจเวอร์ชันไหน ด่านความปลอดภัยเวอร์ชันไหน&rdquo;</p>
+      <p class="say"><i class="pin">2</i>&ldquo;และช่องสุดท้ายคือ<b>ลายนิ้วมือของไฟล์โมเดล</b> ครับ ถ้าไฟล์ถูกเปลี่ยนแม้แต่บิตเดียว รหัสนี้จะเปลี่ยนทันที&rdquo;</p>
+      <p class="say">&ldquo;แล้วเราไม่ได้แค่แสดงไว้เฉยๆ นะครับ — <b>ตอนเปิดหน้านี้ ระบบจะเทียบรหัสที่บันทึกไว้ตอนวิเคราะห์ กับรหัสของโมเดลที่ใช้อยู่ตอนนี้ ถ้าไม่ตรงกัน ระบบจะไม่ยอมแสดงผลเลย</b> เพื่อไม่ให้มีผลลัพธ์ที่อธิบายที่มาไม่ได้หลุดไปถึงมือหมอ&rdquo;</p>
+      <p class="say">&ldquo;หมอไม่ต้องอ่านรายละเอียดพวกนี้ครับ แต่มันจำเป็นต้องมี เพราะถ้าวันหนึ่งมีข้อพิพาททางคลินิก เราต้องย้อนกลับไปได้ว่าผลใบนั้นผลิตโดยอะไรกันแน่&rdquo;</p>
+      <div class="act">ชี้กล่องล่างสุด แล้วอ่านออกเสียงช้าๆ</div>
+      <p class="say"><i class="pin">3</i>&ldquo;และล่างสุดเราเขียนไว้ตรงๆ ว่า <b>นี่คือต้นแบบเชิงวิศวกรรมและงานวิจัย ไม่ใช่เครื่องมือแพทย์ที่ผ่านการรับรอง ค่าความน่าจะเป็นทั้งหมดเป็นผลจากโมเดล ไม่ใช่ค่าที่ผ่านการตรวจสอบทางคลินิก และระบบนี้สนับสนุน ไม่ใช่แทนที่ การวินิจฉัยของแพทย์</b>&rdquo;</p>
+      <p class="say">&ldquo;เราตั้งใจเขียนประโยคนี้ไว้ครับ เพราะ<b>ความซื่อสัตย์เรื่องขอบเขตของ AI คือส่วนหนึ่งของความปลอดภัยของคนไข้</b>&rdquo;</p>
+    </div>
+  </div>
+</article>
+
+<article class="scene">
+  <div class="scene-head">
+    <span class="scene-no">!</span>
+    <div class="scene-id"><h3>หน้าเดียวกันตอนผลถูกปฏิเสธ<span class="prio keep">จุดพีค 4</span></h3><p>สลับไปแท็บเซสชัน Refused</p></div>
+    <div class="scene-clock"><b>1:00</b><small>สะสม 9:20</small></div>
+  </div>
+  <div class="scene-body">
+    <div class="mockcol">
+      <p class="caption">Refused mode</p>
+      <div class="mock">
+        <div class="bar"><i></i><i></i><i></i><span>/session/&hellip; (refused)</span></div>
+        <div class="pad">
+          <div class="m-box" style="background:var(--crit-bg); border-color:transparent">
+            <span class="pin" style="left:0;top:0">1</span>
+            <span class="m-lab" style="color:var(--crit)">Safety Gate Analysis</span>
+            <span class="m-note" style="color:var(--crit)">Mobile SQI check failed &mdash; 0.50 &lt; 0.60</span>
+            <div class="m-gate" style="margin-top:4px"><span>Signal flatline</span><span class="m-chip good">PASSED</span><em></em></div>
+            <div class="m-gate"><span>Mobile SQI</span><span class="m-chip crit">FAILED</span><em></em></div>
+            <div class="m-gate"><span>Beat count</span><span class="m-chip good">PASSED</span><em></em></div>
+            <div class="m-gate"><span>Morphology stability</span><span class="m-chip">NOT RECORDED</span><em></em></div>
+          </div>
+          <div class="m-hero" style="background:var(--inset)">
+            <span class="m-lab">Final AI Assessment</span>
+            <div class="big" style="color:var(--muted); font-size:15px"><span class="pin" style="left:-4px;top:4px">2</span>No valid primary label</div>
+          </div>
+          <div class="m-box" style="border-color:var(--accent)">
+            <span class="pin" style="left:0;top:0">3</span>
+            <div class="m-row" style="align-items:center">
+              <span class="m-sm">[โหมดแพทย์] แสดงผลประเมินดิบ</span>
+              <span class="m-chip acc" style="margin-left:auto">เปิดข้อมูลดิบ</span>
+            </div>
+            <span class="m-note">ใช้ตรวจสอบเครื่องมือเท่านั้น ห้ามใช้วินิจฉัยรักษา</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="linecol">
+      <p class="say">&ldquo;ทีนี้ผมขอโชว์หน้าเดิมนี่แหละครับ แต่เป็นเคสที่<b>ระบบปฏิเสธที่จะตอบ</b>&rdquo;</p>
+      <p class="say"><i class="pin">1</i>&ldquo;หน้าเดียวกันเปลี่ยนรูปทั้งหน้าเลยครับ บนสุดกลายเป็นรายงานการตรวจด่าน บอกชัดเจนว่าตกด่านไหน <b>ค่าที่วัดได้เท่าไหร่ เทียบกับเกณฑ์เท่าไหร่</b> และแนะนำว่าควรทำยังไงต่อ&rdquo;</p>
+      <p class="say"><i class="pin">2</i>&ldquo;ตรงที่เคยเป็นผลวินิจฉัยตัวใหญ่ๆ ตอนนี้เขียนว่า <b>ไม่มีผลหลักที่ใช้ได้</b> ครับ ไม่ใช่ใส่คำว่าไม่ทราบแล้วโชว์เปอร์เซ็นต์ต่อ&rdquo;</p>
+      <p class="say">&ldquo;และสังเกตนะครับว่า<b>กราฟคลื่นดิบยังอยู่</b> เพราะสัญญาณดิบคือข้อมูลจริงที่หมอมีสิทธิ์ดูเสมอ แต่<b>คะแนนความมั่นใจถูกถอดออกหมด</b> เพราะมันคือค่าที่เชื่อไม่ได้ — รวมถึงปุ่มออกรายงาน PDF ก็หายไปด้วยครับ&rdquo;</p>
+      <p class="say"><i class="pin">3</i>&ldquo;แต่เราก็เข้าใจว่าแพทย์บางท่านอยากเห็นว่าโมเดลมันสับสนยังไง เราเลยมีสวิตช์นี้ครับ <b>โหมดแพทย์ ดูข้อมูลดิบ</b> เปิดได้เฉพาะบัญชีแพทย์ บัญชีญาติผู้ดูแลไม่เห็นปุ่มนี้เลย&rdquo;</p>
+      <div class="act">กดเปิดโหมดข้อมูลดิบ</div>
+      <p class="say">&ldquo;พอเปิด ทุกส่วนที่ผมเล่ามาเมื่อกี้กลับมาหมดครับ <b>แต่มีแถบเตือนสีแดงคาดไว้ตลอดว่าห้ามใช้วินิจฉัยรักษาเด็ดขาด</b> คือให้ดูได้ แต่ระบบไม่ยอมให้ลืมว่าข้อมูลชุดนี้เชื่อไม่ได้&rdquo;</p>
+      <p class="say">&ldquo;ผมคิดว่าตรงนี้แหละครับที่แยกงานเราออกจากโปรเจกต์ AI ทั่วไป — <b>ส่วนใหญ่วัดกันที่ความแม่นยำสูงสุด แต่ระบบที่จะเอาไปใช้กับคนไข้จริง ต้องวัดกันที่ว่ามันรู้ตัวไหมว่าเมื่อไหร่ควรหุบปาก</b>&rdquo;</p>
+      <div class="src"><b>ที่มา:</b> สิทธิ์การเห็นข้อมูลดิบตอนผลถูกปฏิเสธ ถูกกำหนดที่ฝั่งเซิร์ฟเวอร์ครับ ไม่ใช่แค่ซ่อนปุ่มบนหน้าเว็บ — เซิร์ฟเวอร์จะส่งค่าความน่าจะเป็นมาก็ต่อเมื่อผลใช้ได้ หรือคนที่ขอเป็นบัญชีแพทย์เท่านั้น</div>
+    </div>
+  </div>
+</article>
+
+</section>
+
+<section class="band">
+  <h2>บทพูดต่อเนื่องสำหรับซ้อม — ไม่มีภาพ อ่านรวดเดียว</h2>
+  <div class="runscript">
+    <p class="h">เปิดหน้า</p>
+    <p>อันนี้คือหน้าผลตรวจรายครั้งนะครับ ชื่อว่า Clinical AI Assessment เป็นหน้าที่หมอจะอยู่กับมันนานที่สุด ผมขอไล่จากบนลงล่าง เพราะมันเรียงตามลำดับความคิดของหมอพอดี สรุปผลก่อน แล้วค่อยดูของจริง แล้วค่อยไปดูเหตุผล</p>
+
+    <p class="h">ผลสรุป</p>
+    <p>เริ่มที่การ์ดใหญ่บนสุด อันนี้คือคำตอบสรุปของทั้งเซสชัน ตัวใหญ่ตรงนี้คือผลหลัก ระบบเลือกจากสี่คลาส แล้วเลือกตัวที่ความน่าจะเป็นสูงสุดเพียงตัวเดียว ซึ่งเป็นกฎที่เราตรึงไว้ในสัญญาการตัดสินใจ ไม่ใช่โมเดลจะตอบยังไงก็ได้ มุมขวาบนคือระดับความเสี่ยง สีของทั้งการ์ดเปลี่ยนตามระดับนี้ หมอเหลือบตาก็รู้แล้วว่าต้องรีบไหม</p>
+    <p>ตัวเลขเปอร์เซ็นต์ตรงนี้ ผมอยากให้สังเกตคำที่เราใช้ เราเขียนว่าคะแนนของผลหลัก เราไม่ได้เขียนว่าความแม่นยำ เพราะสองคำนี้คนละความหมายกัน</p>
+    <p>ทีนี้ ถ้าหน้าเว็บเราจบแค่การ์ดใบนี้ มันก็คือ AI กล่องดำเหมือนที่อื่น หมอต้องเชื่อโดยไม่รู้เหตุผล ทุกอย่างที่เหลือใต้บรรทัดนี้ คือคำตอบว่าทำไม</p>
+
+    <p class="h">คลื่นดิบ</p>
+    <p>ก่อนจะไปเรื่อง AI หมอต้องเห็นของจริงก่อน อันนี้คือสัญญาณคลื่นไฟฟ้าหัวใจดิบห้านาทีที่วัดมาจริง จุดแดงบนยอดคลื่นคือตำแหน่งที่ระบบนับว่านี่คือหนึ่งการเต้น ทุกอย่างที่ตามมาทีหลังตั้งอยู่บนจุดพวกนี้หมด ส่วนเส้นประแนวตั้งคือเส้นแบ่งหน้าต่างสิบวินาที เพราะ AI ไม่ได้ดูทีเดียวห้านาที แต่ซอยเป็นท่อนแล้วตัดสินทีละท่อน</p>
+    <p>หมอซูมเข้าไปดูการเต้นทีละครั้งได้ เลื่อนไปมาได้ และมีแถบบอกว่าตอนนี้อยู่ตรงไหนของการบันทึก หัวใจสำคัญของบล็อกนี้มีข้อเดียว หมอตรวจสอบ AI ได้ด้วยตาตัวเอง</p>
+
+    <p class="h">ส่วนที่หนึ่ง AI ชี้จุดอ่อนตัวเอง</p>
+    <p>ส่วนแรกชื่อ Clinical Attention ผมขอเวลาตรงนี้หน่อย เพราะเป็นส่วนที่ผมภูมิใจที่สุด ปกติ AI ทางการแพทย์จะพยายามทำให้ตัวเองดูน่าเชื่อที่สุด แต่เราออกแบบกลับกัน เราให้ AI เอาจุดอ่อนของตัวเองมาวางบนโต๊ะให้หมอดูก่อนเลย</p>
+    <p>ใบแรกคือความเด็ดขาดของคำตอบ ระบบเอาคำตอบอันดับหนึ่งลบอันดับสอง ถ้าห่างกันน้อยกว่าศูนย์จุดสามห้า มันจะขึ้นเตือนว่าก้ำกึ่ง แปลว่าคำตอบอันดับสองก็ยังลุ้นอยู่ ใบต่อมาคือหน้าต่างที่เห็นไม่ตรงกัน ทางคลินิกอ่านได้สองแบบ อาจเป็นภาวะที่เป็นๆ หายๆ หรืออาจเป็นแค่คนไข้ขยับตัว แต่ไม่ว่าจะแบบไหน หมอควรได้เห็น</p>
+    <p>และถ้าหมอสงสัย กดได้เลย ระบบจะพากลับไปที่คลื่นตรงวินาทีนั้นให้ทันที ผมเรียกมันว่าหลักฐานที่กดตามไปดูได้ ไม่ใช่แค่คำกล่าวอ้าง</p>
+
+    <p class="h">ส่วนที่สอง เปิดกล่องดำ</p>
+    <p>ส่วนที่สอง Decision Trace อันนี้คือการเปิดกล่องดำทั้งกล่องให้ดู แปดกล่องนี้คือเส้นทางของข้อมูลตั้งแต่ต้นจนจบ สัญญาณดิบ หาการเต้น ดูรูปคลื่น ดูจังหวะ รวมหลักฐาน ปรับความมั่นใจ ตัดสิน ตรวจความปลอดภัย และทุกกล่องคลิกได้ กดปุ๊บมันจะกางตัวเลขจริงของขั้นนั้นออกมา</p>
+    <p>ผมขอกดที่ขั้นรวมหลักฐาน เรามีโมเดลสองตัวมองคนละมุม ตัวแรกดูจังหวะ ตัวที่สองดูรูปร่างคลื่น เอามาต่อกันได้ยี่สิบมิติ แล้วส่งให้โมเดลตัวที่สามตัดสินรวม ทำไมต้องแยก เพราะโรคคนละแบบทิ้งร่องรอยคนละที่ ถ้าใช้โมเดลเดียวมองด้านเดียว จะพลาดอีกด้านเสมอ</p>
+    <p>อีกขั้นที่อยากเน้นคือการปรับความมั่นใจ โมเดล deep learning มีนิสัยเสียคือมั่นใจเกินจริง บอกเก้าสิบห้าแต่ถูกจริงเจ็ดสิบ เราเลยใส่ขั้นตอนดัดความมั่นใจให้ตรงความจริง และค่าที่ระบบใช้ตัดสินจริง คือค่าหลังปรับเสมอ</p>
+
+    <p class="h">ส่วนที่สี่ วัดจริง และกล้าปฏิเสธ</p>
+    <p>ส่วนที่สี่ ซ้ายมือตอบคำถามว่า AI ใช้อะไรตัดสินเคสนี้ ระหว่างจังหวะการเต้นกับรูปร่างของคลื่น ป้ายเล็กๆ ตรงนี้เขียนว่าวัดด้วยการปิดข้อมูล แปลว่าเลขนี้เราวัดเอา ไม่ได้เขียนตายตัวไว้</p>
+    <p>วิธีวัดคือเรารันโมเดลตัวรวมสามรอบ รอบแรกใส่ข้อมูลครบ รอบสองปิดข้อมูลฝั่งจังหวะ รอบสามปิดฝั่งรูปคลื่น ฝั่งไหนพอเอาออกแล้วคะแนนร่วงแรงกว่า แปลว่าฝั่งนั้นสำคัญกว่า ตอนแรกเราใช้ค่าคงที่ตายตัวตามผลวินิจฉัย ซึ่งมันคือการเล่าเรื่อง ไม่ใช่การวัด เราเลยรื้อทิ้งแล้วทำใหม่</p>
+    <p>ขวามือคือความโปร่งใสของการปรับความมั่นใจ แท่งสีคือค่าที่ใช้ตัดสินจริง ขีดดำคือค่าดิบก่อนปรับ เราไม่ซ่อนค่าดิบ</p>
+    <p>และนี่คือด่านความปลอดภัย เราตั้งกฎไว้ตั้งแต่ต้นว่า AI ต้องมีสิทธิ์ปฏิเสธที่จะตอบ เพราะในทางการแพทย์ การเดามั่วอันตรายกว่าการบอกว่าตอบไม่ได้ มีสี่ด่าน เป็นกฎตายตัว ไม่ใช่ AI ตัดสิน สัญญาณต้องไม่แบนราบ คุณภาพสัญญาณต้องถึงเกณฑ์ ต้องเจอการเต้นอย่างน้อยสามครั้ง และรูปคลื่นต้องนิ่งพอ ผลจะถูกปฏิเสธก็ต่อเมื่อสี่ด่านนี้ตกเท่านั้น ไม่มีเงื่อนไขอื่นแอบอยู่</p>
+    <p>ส่วนค่าความลังเลของโมเดล เราเขียนกำกับไว้ตรงๆ ว่าเป็นแค่ตัวชี้วัด ไม่ใช่ด่าน เพราะถ้าเราแอบให้มันปฏิเสธผลด้วย สัญญาที่เราประกาศไว้กับพฤติกรรมจริงจะไม่ตรงกัน</p>
+
+    <p class="h">ปิดท้าย</p>
+    <p>ส่วนสุดท้ายคือที่มาของผล ผลใบนี้ผลิตโดยโมเดลเวอร์ชันไหน สัญญาเวอร์ชันไหน และลายนิ้วมือของไฟล์โมเดล ตอนเปิดหน้านี้ ระบบจะเทียบรหัสที่บันทึกไว้กับโมเดลที่ใช้อยู่ ถ้าไม่ตรงกันระบบจะไม่ยอมแสดงผลเลย และล่างสุดเราเขียนไว้ตรงๆ ว่านี่คือต้นแบบเชิงวิจัย ไม่ใช่เครื่องมือแพทย์ที่ผ่านการรับรอง ระบบนี้สนับสนุน ไม่ใช่แทนที่ การวินิจฉัยของแพทย์</p>
+    <p>สุดท้ายผมขอโชว์หน้าเดิมนี่แหละ แต่เป็นเคสที่ระบบปฏิเสธที่จะตอบ หน้าเดียวกันเปลี่ยนรูปทั้งหน้า บอกชัดเจนว่าตกด่านไหน ค่าเท่าไหร่ เทียบกับเกณฑ์เท่าไหร่ กราฟคลื่นดิบยังอยู่ เพราะเป็นข้อมูลจริงที่หมอมีสิทธิ์ดู แต่คะแนนความมั่นใจถูกถอดออกหมด</p>
+    <p>ผมคิดว่าตรงนี้แหละที่แยกงานเราออกจากโปรเจกต์ AI ทั่วไป ส่วนใหญ่วัดกันที่ความแม่นยำสูงสุด แต่ระบบที่จะเอาไปใช้กับคนไข้จริง ต้องวัดกันที่ว่ามันรู้ตัวไหมว่าเมื่อไหร่ควรหุบปาก ขอบคุณครับ</p>
+  </div>
+</section>
+
+<section class="band">
+  <h2>ตารางอ้างอิง Decision Trace — 8 ขั้น กดแล้วเห็นอะไรบ้าง</h2>
+  <div class="tablewrap">
+    <table class="dt">
+      <thead><tr><th>ขั้น &middot; เลขบนกล่อง</th><th>กดแล้วเห็นอะไร + ที่มาจริงของตัวเลข</th></tr></thead>
+      <tbody>
+        <tr><td class="q">1. Raw ECG<br><span style="font-weight:400;color:var(--muted)">โชว์: จำนวนหน้าต่าง</span></td>
+            <td><b>เห็น 3 บรรทัด:</b> จำนวนหน้าต่าง &middot; คุณภาพสัญญาณ &middot; เวอร์ชันชุดเตรียมข้อมูล<br>
+            <b>ที่มา:</b> จำนวนหน้าต่างนับจากรายการหน้าต่างจริงที่วิเคราะห์ได้ &middot; คุณภาพสัญญาณเป็นค่าที่บันทึกไว้ตั้งแต่ตอนอัปโหลด<br>
+            <b>พูดว่า:</b> &ldquo;ขั้นนี้คือการจัดระเบียบสัญญาณก่อนเข้า AI &mdash; กรองคลื่นรบกวน ปรับสเกล แล้วซอยเป็นท่อนละสิบวินาที&rdquo;</td></tr>
+        <tr><td class="q">2. R-peaks<br><span style="font-weight:400;color:var(--muted)">โชว์: จำนวนการเต้น</span></td>
+            <td><b>เห็น 2 บรรทัด:</b> จำนวนการเต้นที่ตรวจเจอ &middot; สถานะการตรวจจับ<br>
+            <b>ที่มา:</b> จำนวนการเต้นนับจากรายการบีตจริงในฐานข้อมูล (ตัวเดียวกับที่ Poincar&eacute; ใช้)<br>
+            <b>&#9888; ระวัง:</b> ช่อง &ldquo;Beat detection&rdquo; ตอนนี้เป็นค่าคงที่ &mdash; ขึ้นว่า Stable เสมอ ยังไม่ได้ผูกกับการประเมินจริง <b>อย่าพูดว่าระบบประเมินคุณภาพการตรวจจับให้</b></td></tr>
+        <tr><td class="q">3. Morphology<br><span style="font-weight:400;color:var(--muted)">โชว์: ค่าผิดปกติ QRS เฉลี่ย</span></td>
+            <td><b>เห็น 4 บรรทัด:</b> ค่าผิดปกติของคลื่น P / QRS / T &middot; ระดับความสอดคล้อง<br>
+            <b>ที่มา:</b> ค่าเฉลี่ยรายเซสชันของโมเดลรูปคลื่นระดับการเต้น &middot; ระดับความสอดคล้องแปลงจากคะแนนดิบเป็น สูง (ตั้งแต่ 0.8) / ปานกลาง (ตั้งแต่ 0.5) / ต่ำ<br>
+            <b>พูดว่า:</b> &ldquo;ขั้นนี้ตอบว่าแต่ละการเต้นหน้าตาผิดรูปไหม ยังไม่เกี่ยวกับจังหวะ&rdquo;</td></tr>
+        <tr><td class="q">4. Rhythm<br><span style="font-weight:400;color:var(--muted)">โชว์: ค่าดิบของผลหลัก</span></td>
+            <td><b>เห็น 4 บรรทัด:</b> ค่าดิบของทั้งสี่ภาวะ<br>
+            <b>ที่มา:</b> ผลดิบจาก<b>โมเดลจังหวะ</b> ก่อนผ่านการปรับใดๆ และ<b>ก่อน</b>เข้าโมเดลรวม<br>
+            <b>พูดว่า:</b> &ldquo;ขั้นนี้คือความเห็นของโมเดลที่ดูจังหวะอย่างเดียว ยังไม่ได้รวมกับรูปคลื่น&rdquo;</td></tr>
+        <tr><td class="q">5. Fusion<br><span style="font-weight:400;color:var(--muted)">โชว์: 20-D</span></td>
+            <td><b>เห็น 4 บรรทัด:</b> ขนาดชุดจังหวะ 4 &middot; ขนาดชุดรูปคลื่น 16 &middot; สัดส่วนที่แต่ละฝั่งมีผลต่อคำตอบ<br>
+            <b>ที่มา:</b> ชุดจังหวะ 4 ตัวคือความน่าจะเป็นสี่ภาวะ<b>หลังปรับ</b>จากโมเดลจังหวะ &middot; ชุดรูปคลื่น 16 ตัวคือจำนวนการเต้น 1 ตัว บวกสถิติของ P/QRS/T อย่างละ 5 ตัว &middot; สัดส่วนวัดด้วยการปิดข้อมูล<br>
+            <b>พูดว่า:</b> &ldquo;สองความเห็นมาต่อกันเป็นยี่สิบช่อง แล้วส่งให้โมเดลตัวที่สามตัดสิน&rdquo;</td></tr>
+        <tr><td class="q">6. Calibrated<br><span style="font-weight:400;color:var(--muted)">โชว์: ค่าสุดท้ายของผลหลัก</span></td>
+            <td><b>เห็น 4 บรรทัด:</b> ค่าสุดท้ายของทั้งสี่ภาวะ<br>
+            <b>ที่มา:</b> ผลจาก<b>โมเดลรวม</b> หลังผ่านการดัดความมั่นใจแบบรายภาวะ &mdash; <b>นี่คือค่าที่ใช้ตัดสินจริง</b><br>
+            <b>พูดว่า:</b> &ldquo;ค่าชุดนี้คือค่าที่ระบบใช้ตัดสิน ไม่ใช่ค่าดิบในขั้นที่แล้ว&rdquo;</td></tr>
+        <tr><td class="q">7. Decision<br><span style="font-weight:400;color:var(--muted)">โชว์: ผลหลัก</span></td>
+            <td><b>เห็น 4 บรรทัด:</b> ผลหลัก &middot; ค่าห่างอันดับหนึ่งกับอันดับสอง &middot; ค่าความลังเล &middot; เวอร์ชันสัญญา<br>
+            <b>ที่มา:</b> เลือกค่าสูงสุดจากขั้นที่ 6 ตามกติกาที่ตรึงไว้ พร้อมกฎตัดสินเสมอแบบตายตัว<br>
+            <b>พูดว่า:</b> &ldquo;กติกาข้อนี้เขียนตรึงไว้เป็นสัญญา ไม่ใช่โมเดลจะตอบยังไงก็ได้&rdquo;</td></tr>
+        <tr><td class="q">8. Safety<br><span style="font-weight:400;color:var(--muted)">โชว์: PASS หรือ REFUSE</span></td>
+            <td><b>เห็น 4 บรรทัด:</b> ผลรวมของด่าน &middot; รายชื่อด่านที่ตก &middot; เวอร์ชันชุดด่าน &middot; หมายเหตุว่าค่าความลังเลเป็นแค่ตัวชี้วัด<br>
+            <b>ที่มา:</b> ด่านทั้งสี่ประเมินตอนวิเคราะห์และบันทึกไว้ เซสชันเก่าที่ไม่มีบันทึกจะประเมินย้อนหลังเท่าที่ข้อมูลเหลือ<br>
+            <b>พูดว่า:</b> &ldquo;ขั้นนี้มีอำนาจล้มผลทั้งหมดได้ และเป็นกฎตายตัว ไม่ใช่ AI ตัดสิน&rdquo;</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card" style="margin-top:14px; border-left:4px solid var(--crit)">
+    <p style="margin:0 0 10px; font-weight:700; color:var(--crit)">3 จุดที่ห้ามพูดเกินจริงในบล็อกนี้</p>
+    <p style="margin:0 0 9px; font-size:14px"><b>1. ค่าในขั้น 4 กับขั้น 6 ไม่ใช่ &ldquo;ก่อน-หลัง&rdquo; ของโมเดลตัวเดียวกัน</b> &mdash; ขั้น 4 เป็นผลดิบของ<b>โมเดลจังหวะ</b> ส่วนขั้น 6 เป็นผลของ<b>โมเดลรวม</b>หลังปรับ ส่วนต่างจึงมาจากทั้งการรวมหลักฐาน<b>และ</b>การปรับความมั่นใจ ไม่ใช่การปรับความมั่นใจอย่างเดียว &middot; ถ้าโดนจี้ให้ตอบว่า &ldquo;ค่าดิบที่เราโชว์เป็นของโมเดลจังหวะครับ ส่วนต่างจึงรวมผลของการรวมหลักฐานไว้ด้วย &mdash; ค่าดิบของโมเดลรวมเราเก็บไว้ในฐานข้อมูลแล้ว แต่ยังไม่ได้เอาขึ้นหน้าจอ&rdquo;</p>
+    <p style="margin:0 0 9px; font-size:14px"><b>2. ช่อง Beat detection ขึ้นว่า Stable เสมอ</b> เป็นค่าคงที่ ยังไม่ได้ผูกกับการประเมินจริง &middot; อย่าพูดว่าระบบตรวจสอบคุณภาพการตรวจจับการเต้นให้</p>
+    <p style="margin:0; font-size:14px"><b>3. เลขเวอร์ชันชุดเตรียมข้อมูลในขั้นที่ 1 เป็นข้อความคงที่ในหน้าเว็บ</b> ไม่ได้ดึงมาจากเซิร์ฟเวอร์เหมือนเวอร์ชันอื่นใน &sect;06 &middot; ถ้าถูกถามให้ตอบตรงๆ ว่ายังไม่ได้ผูกกับระบบตรวจสอบย้อนกลับเหมือนช่องอื่น</p>
+  </div>
+</section>
+
+<section class="band">
+  <h2>ตัวอย่างการคำนวณ Modality contribution — ไล่ทีละรอบ</h2>
+  <div class="card">
+    <p style="margin:0 0 4px; font-size:14px; color:var(--ink-2)">
+      <b>โครงสร้าง 20 ช่อง · ช่องที่ถูกปิด · ค่าที่ใช้ทับ · และสูตร = ของจริงจากโค้ด</b>
+      ส่วนค่าที่โมเดลพ่นออกมาในตัวอย่างนี้เป็นเลขสมมติเพื่อให้เห็นภาพ (ต้องรันโมเดลจริงจึงจะรู้ค่าจริง)
+    </p>
+
+    <p class="step"><span>ขั้น 0</span>ข้อมูลตั้งต้นของหน้าต่างที่ 1</p>
+<div class="calc">ฝั่งจังหวะ (4 ช่อง)
+  [1] Normal  0.82      ความน่าจะเป็นจากโมเดลจังหวะ (ผ่านการปรับแล้ว)
+  [2] AF      0.09
+  [3] PVC     0.05
+  [4] PAC     0.04
+
+ฝั่งรูปคลื่น (16 ช่อง)
+  [5]  จำนวนการเต้น        15
+  [6]  P สูงสุด            0.62
+  [7]  P เฉลี่ย            0.41
+  [8]  P เฉลี่ย 3 อันดับ    0.58
+  [9]  P จำนวนที่ผิด        0
+  [10] P สัดส่วนที่ผิด      0.00
+  [11] QRS สูงสุด          0.71
+  [12] QRS เฉลี่ย          0.53     ตรงกับ 53% บนกล่อง Morphology
+  [13] QRS เฉลี่ย 3 อันดับ  0.68
+  [14] QRS จำนวนที่ผิด      0
+  [15] QRS สัดส่วนที่ผิด    0.00
+  [16] T สูงสุด            0.80
+  [17] T เฉลี่ย            0.62
+  [18] T เฉลี่ย 3 อันดับ    0.77
+  [19] T จำนวนที่ผิด        0
+  [20] T สัดส่วนที่ผิด      0.00</div>
+
+    <p class="step"><span>รอบ 1</span>เปิดหมด — หาค่าอ้างอิง</p>
+<div class="calc">ใส่ครบทั้ง 20 ช่อง  →  โมเดลรวม  →  Normal = 0.80
+                                            จำเลขนี้ไว้ คือคะแนนของคลาสที่ชนะ</div>
+
+    <p class="step"><span>รอบ 2</span>ปิดฝั่งจังหวะ — ทับช่อง 1–4 ด้วย 0.25</p>
+<div class="calc">  [1] Normal  0.82  →  0.25
+  [2] AF      0.09  →  0.25     ทับด้วย 0.25 ทั้งสี่ช่อง
+  [3] PVC     0.05  →  0.25     = "เดาเท่ากันหมด ไม่มีความเห็น"
+  [4] PAC     0.04  →  0.25
+  [5]–[20]          ไม่แตะ คงเดิมทุกช่อง
+
+รัน  →  Normal = 0.52        ตกลงจาก 0.80</div>
+
+    <p class="step"><span>รอบ 3</span>ปิดฝั่งรูปคลื่น — ทับช่อง 5–20 ด้วย 0.5</p>
+<div class="calc">  [1]–[4]           ไม่แตะ คงเดิม (0.82 / 0.09 / 0.05 / 0.04)
+  [5]  15    →  0.5
+  [6]  0.62  →  0.5             ทับด้วย 0.5 ทั้ง 16 ช่อง
+  [7]  0.41  →  0.5
+   ...
+  [20] 0.00  →  0.5
+
+รัน  →  Normal = 0.58        ตกลงจาก 0.80</div>
+
+    <p class="step"><span>ขั้น 4</span>คิดส่วนต่าง แล้วแปลงเป็นเปอร์เซ็นต์</p>
+<div class="calc">ขาดจังหวะ    drop_r = 0.80 − 0.52 = 0.28      เสียหายมากกว่า
+ขาดรูปคลื่น   drop_m = 0.80 − 0.58 = 0.22
+
+รวมความเสียหาย = 0.28 + 0.22 = 0.50
+
+จังหวะ  %  =  0.28 ÷ 0.50  =  0.56   →   56%
+รูปคลื่น %  =  0.22 ÷ 0.50  =  0.44   →   44%
+                                          ─────
+                                          100%</div>
+    <p style="margin:0 0 4px; font-size:14px"><b>ที่บวกกันได้ 100 เสมอ เพราะเราหารด้วยผลรวม</b> — เป็นการแบ่งสัดส่วนความเสียหาย ไม่ใช่ค่าสัมบูรณ์</p>
+
+    <p class="step"><span>ขั้น 5</span>ทำซ้ำครบ 30 หน้าต่าง แล้วเฉลี่ย</p>
+  </div>
+  <div class="tablewrap" style="margin-top:12px">
+    <table class="dt">
+      <thead><tr><th>หน้าต่าง</th><th>เต็ม</th><th>ปิดจังหวะ</th><th>ปิดรูปคลื่น</th><th>drop_r</th><th>drop_m</th><th>จังหวะ %</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>0.80</td><td>0.52</td><td>0.58</td><td>0.28</td><td>0.22</td><td>56%</td></tr>
+        <tr><td>2</td><td>0.83</td><td>0.51</td><td>0.63</td><td>0.32</td><td>0.20</td><td>62%</td></tr>
+        <tr><td>3</td><td>0.76</td><td>0.55</td><td>0.52</td><td>0.21</td><td>0.24</td><td>47%</td></tr>
+        <tr><td>4</td><td>0.81</td><td>0.49</td><td>0.60</td><td>0.32</td><td>0.21</td><td>60%</td></tr>
+        <tr><td>&hellip;</td><td>&hellip;</td><td>&hellip;</td><td>&hellip;</td><td>&hellip;</td><td>&hellip;</td><td>&hellip;</td></tr>
+        <tr><td class="q">เฉลี่ย 30 หน้าต่าง</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td class="q">56% &larr; เลขบนหน้าจอ</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note" style="border-top:0; padding-top:8px"><b>สังเกต:</b> แต่ละหน้าต่างได้ไม่เท่ากัน บางหน้าต่างรูปคลื่นนำด้วยซ้ำ (หน้าต่างที่ 3) — ตัวเลขบนหน้าจอคือค่าเฉลี่ยของทั้งเซสชัน</p>
+
+  <div class="card" style="margin-top:14px">
+    <p style="margin:0 0 10px; font-weight:700">กรณีพิเศษ 2 แบบที่โค้ดดักไว้</p>
+<div class="calc">1) ปิดแล้วคะแนนกลับสูงขึ้น
+
+   เต็ม 0.80  →  ปิดรูปคลื่น 0.83      drop_m = −0.03
+   โค้ดปัดเป็น 0  →  หน้าต่างนั้นได้ จังหวะ 100% / รูปคลื่น 0%
+   แปลว่าฝั่งรูปคลื่นไม่ได้ช่วย แต่กำลังถ่วงคำตอบอยู่
+
+2) ปิดแล้วแทบไม่ขยับทั้งคู่
+
+   drop_r ≈ 0  และ  drop_m ≈ 0   →  รวมกันเกือบศูนย์
+   ระบบไม่เดา  →  ถอยไปใช้ 50/50 แล้วเปลี่ยนป้ายเป็น prior
+   เพราะหารด้วยศูนย์ไม่ได้ และเดาสัดส่วนจากเศษเสี้ยวคือการมั่ว</div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>ชื่อเรียกทางเทคนิคของแต่ละขั้น — เผื่อกรรมการถามชื่อวิธี</h2>
+  <div class="tablewrap">
+    <table class="dt">
+      <thead><tr><th>ขั้น</th><th>ชื่อเรียก</th></tr></thead>
+      <tbody>
+        <tr><td class="q">0.80 &minus; 0.52 = 0.28</td><td><b>Marginal contribution</b> (ผลต่างส่วนเพิ่ม) · เรียกอีกอย่างว่า <b>ablation delta</b> หรือ drop in confidence</td></tr>
+        <tr><td class="q">0.28 &divide; 0.50 = 56%</td><td><b>L1 normalization</b> — หารด้วยผลรวมเพื่อให้บวกกันได้ 1 · เหมือน <span style="font-family:var(--mono);font-size:12.5px">feature_importances_</span> ของ Random Forest ที่บวกกันได้ 1 พอดี</td></tr>
+        <tr><td class="q">ผลลัพธ์ที่ได้</td><td><b>Relative contribution</b> / proportional attribution — สัดส่วนเชิงเปรียบเทียบ</td></tr>
+        <tr><td class="q">ทั้งกระบวนการ</td><td><b>Leave-one-block-out ablation</b> — อยู่ในตระกูล perturbation-based attribution (รบกวนอินพุตแล้วดูว่าเอาต์พุตเปลี่ยนไหม)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card" style="margin-top:14px; border-left:4px solid var(--warn)">
+    <p style="margin:0 0 10px; font-weight:700; color:var(--warn)">ข้อจำกัดที่มาพร้อมการ normalize — ความแรงหายไป เหลือแค่สัดส่วน</p>
+<div class="calc">เซสชัน A:  drop_r = 0.280   drop_m = 0.220   →  56% / 44%
+เซสชัน B:  drop_r = 0.011   drop_m = 0.009   →  56% / 44%
+                                                 เลขเดียวกันเป๊ะ
+
+A = โมเดลพึ่งหลักฐานหนักมาก   ปิดอะไรทีคะแนนร่วงฮวบ
+B = โมเดลแทบไม่พึ่งอะไรเลย    ปิดยังไงคะแนนก็แทบไม่ขยับ</div>
+    <p style="margin:0 0 10px; font-size:14px">กราฟตอบว่า <b>&ldquo;ระหว่างสองด้าน ด้านไหนนำ&rdquo;</b> แต่ไม่ตอบว่า <b>&ldquo;นำแบบเด็ดขาดหรือนำแบบเฉียดฉิว&rdquo;</b></p>
+    <div class="ask" style="margin:0"><b>ถ้าโดนจี้ตรงนี้:</b> &ldquo;ค่านี้เป็น relative contribution ครับ เรา normalize ให้บวกกันได้ร้อยเพื่อให้หมออ่านง่าย <b>แต่แลกมาด้วยการที่ขนาดความเสียหายจริงหายไป</b> ถ้าจะให้สมบูรณ์ควรแสดงค่าดิบควบคู่ไปด้วย เป็นสิ่งที่เราปรับได้ครับ&rdquo;</div>
+  </div>
+  <p class="say" style="margin-top:16px">&ldquo;เรารันโมเดลรวมสามรอบต่อหนึ่งหน้าต่างครับ <b>รอบแรกใส่ข้อมูลครบ รอบสองปิดฝั่งจังหวะ รอบสามปิดฝั่งรูปคลื่น</b> แล้วดูว่าคะแนนของคำตอบที่ชนะร่วงลงเท่าไหร่ในแต่ละรอบ <b>ฝั่งไหนหายแล้วเสียหายมากกว่า ฝั่งนั้นสำคัญกว่า</b> จากนั้นเอาความเสียหายสองก้อนมาแบ่งสัดส่วนกัน แล้วเฉลี่ยข้ามทั้งสามสิบหน้าต่าง ได้เป็นตัวเลขที่เห็นครับ&rdquo;</p>
+</section>
+
+<section class="band">
+  <h2>อภิธานศัพท์ 1 — ภาวะหัวใจ 4 แบบที่ระบบตอบได้</h2>
+  <div class="tablewrap">
+    <table class="dt">
+      <thead><tr><th>ศัพท์บนหน้าจอ</th><th>แปลง่ายๆ</th></tr></thead>
+      <tbody>
+        <tr><td class="q">Normal</td><td><b>จังหวะปกติ</b> — หัวใจเต้นเป็นจังหวะสม่ำเสมอ รูปคลื่นครบถ้วน ไม่มีอะไรน่าสงสัย</td></tr>
+        <tr><td class="q">AF / AFib<br><span style="font-weight:400;color:var(--muted)">Atrial Fibrillation</span></td>
+            <td><b>หัวใจห้องบนสั่นพลิ้ว</b> — ห้องบนสั่นระริกแทนที่จะบีบตัวเป็นจังหวะ ทำให้ห้องล่างเต้นตามแบบ<b>ไม่มีจังหวะเลย</b> เดี๋ยวเร็วเดี๋ยวช้าไม่มีแบบแผน · สำคัญเพราะเลือดค้างในห้องบนแล้วเกิดลิ่มเลือด เสี่ยงหลุดไปอุดสมอง · <b>ดูจากจังหวะเป็นหลัก ไม่ใช่รูปคลื่น</b></td></tr>
+        <tr><td class="q">PAC<br><span style="font-weight:400;color:var(--muted)">Premature Atrial Contraction</span></td>
+            <td><b>ห้องบนเต้นแทรกก่อนกำหนด</b> — จู่ๆ มีการเต้นแซงเข้ามาหนึ่งครั้งจากห้องบน แล้วมักตามด้วยช่วงหยุดสั้นๆ · คนไข้จะรู้สึกเหมือน &ldquo;ใจสะดุด&rdquo; · พบได้ในคนปกติที่เครียด นอนน้อย หรือดื่มกาแฟ</td></tr>
+        <tr><td class="q">PVC<br><span style="font-weight:400;color:var(--muted)">Premature Ventricular Contraction</span></td>
+            <td><b>ห้องล่างเต้นแทรกก่อนกำหนด</b> — คล้าย PAC แต่จุดกำเนิดอยู่ที่ห้องล่าง ทำให้<b>รูปคลื่นกว้างและผิดรูปชัดเจน</b> · <b>ดูจากรูปคลื่นเป็นหลัก ไม่ใช่จังหวะ</b> — ตรงข้ามกับ AF พอดี</td></tr>
+        <tr><td class="q">Refused / No valid primary label</td>
+            <td><b>ระบบปฏิเสธที่จะตอบ</b> — ไม่ใช่ &ldquo;ไม่พบความผิดปกติ&rdquo; และไม่ใช่ &ldquo;ตอบไม่ถูก&rdquo; แต่แปลว่า<b>สัญญาณไม่ดีพอที่จะตอบอย่างรับผิดชอบ</b> ต้องวัดใหม่</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band">
+  <h2>อภิธานศัพท์ 2 — ส่วนประกอบของคลื่นหัวใจ</h2>
+  <div class="tablewrap">
+    <table class="dt">
+      <thead><tr><th>ศัพท์บนหน้าจอ</th><th>แปลง่ายๆ</th></tr></thead>
+      <tbody>
+        <tr><td class="q">ECG</td><td><b>คลื่นไฟฟ้าหัวใจ</b> — หัวใจบีบตัวด้วยกระแสไฟฟ้า เราแปะเซนเซอร์ที่หน้าอกเพื่อบันทึกกระแสนั้นออกมาเป็นกราฟ</td></tr>
+        <tr><td class="q">P Wave</td><td><b>ตอนหัวใจห้องบนบีบตัว</b> — เนินเตี้ยๆ ลูกแรก ถ้าคลื่นนี้หายไปหรือรูปเพี้ยน มักเกี่ยวกับปัญหาที่ห้องบน เช่น AF</td></tr>
+        <tr><td class="q">QRS Complex</td><td><b>ตอนหัวใจห้องล่างบีบตัว</b> — ยอดแหลมสูงที่สุดในกราฟ เป็นจังหวะที่หัวใจสูบเลือดออกไปเลี้ยงร่างกายจริงๆ</td></tr>
+        <tr><td class="q">T Wave</td><td><b>ตอนห้องล่างคลายตัวเพื่อรีชาร์จ</b> — เนินโค้งหลังยอดแหลม เตรียมพร้อมสำหรับการเต้นครั้งถัดไป</td></tr>
+        <tr><td class="q">R-peak</td><td><b>ยอดที่แหลมที่สุด</b> ในกลุ่ม QRS · ระบบใช้จุดนี้เป็น<b>หมุดนับว่า &ldquo;นี่คือหนึ่งการเต้น&rdquo;</b> — จุดแดงบนกราฟที่เห็นคืออันนี้</td></tr>
+        <tr><td class="q">R-R interval</td><td><b>ช่วงห่างระหว่างการเต้นสองครั้งที่ติดกัน</b> วัดเป็นมิลลิวินาที · ถ้าค่านี้เท่าๆ กันตลอด = จังหวะสม่ำเสมอ ถ้าเดี๋ยวสั้นเดี๋ยวยาว = จังหวะรวน</td></tr>
+        <tr><td class="q">Beat / บีต</td><td><b>การเต้นหนึ่งครั้ง</b> — หนึ่งชุด P + QRS + T</td></tr>
+        <tr><td class="q">Morphology</td><td><b>รูปร่างของคลื่น</b> — ดูว่าแต่ละการเต้น &ldquo;หน้าตา&rdquo; ผิดรูปไหม (คนละเรื่องกับจังหวะ ซึ่งดูว่าเต้น &ldquo;เมื่อไหร่&rdquo;)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band">
+  <h2>อภิธานศัพท์ 3 — ค่าความแปรปรวนของจังหวะ (HRV)</h2>
+  <div class="tablewrap">
+    <table class="dt">
+      <thead><tr><th>ศัพท์บนหน้าจอ</th><th>แปลง่ายๆ</th></tr></thead>
+      <tbody>
+        <tr><td class="q">HRV<br><span style="font-weight:400;color:var(--muted)">Heart Rate Variability</span></td>
+            <td><b>ความแปรปรวนของจังหวะการเต้น</b> — หัวใจคนเราไม่ได้เต้นเป๊ะเหมือนนาฬิกา มีความยืดหยุ่นเล็กน้อยตามธรรมชาติ · ยืดหยุ่นพอดีคือดี แต่<b>รวนจนไม่มีแบบแผน คือผิดปกติ</b></td></tr>
+        <tr><td class="q">Average HR</td><td><b>ชีพจรเฉลี่ย</b> ครั้งต่อนาที — คำนวณจากช่วงห่างเฉลี่ยระหว่างการเต้น</td></tr>
+        <tr><td class="q">Mean R-R</td><td><b>ช่วงห่างเฉลี่ยระหว่างการเต้น</b> เช่น 800 มิลลิวินาที ก็คือชีพจรราว 75 ครั้งต่อนาที</td></tr>
+        <tr><td class="q">SDNN<br><span style="font-weight:400;color:var(--muted)">แสดงเป็น R-R Deviation</span></td>
+            <td><b>ความรวนโดยรวมตลอดการวัด</b> — ช่วงห่างแต่ละครั้งเบี่ยงจากค่าเฉลี่ยมากแค่ไหน ยิ่งมากยิ่งรวน</td></tr>
+        <tr><td class="q">RMSSD</td>
+            <td><b>ความรวนแบบเต้นต่อเต้น</b> — ดูเฉพาะว่าการเต้นครั้งนี้กับครั้งถัดไปต่างกันเท่าไหร่ ไม่สนภาพรวม · เป็นตัวที่<b>ไวต่อ AF เป็นพิเศษ</b> เพราะ AF ทำให้ทุกคู่ที่ติดกันกระโดดไปมา</td></tr>
+        <tr><td class="q"><b>CV-RR</b></td>
+            <td><b>ความรวนแบบคิดเป็นสัดส่วน</b> = ความรวน &divide; ค่าเฉลี่ย · ข้อดีคือ<b>ไม่ขึ้นกับชีพจร</b> — คนชีพจร 60 กับคนชีพจร 100 เอามาเทียบความรวนกันได้ตรงๆ ต่างจาก SDNN ที่เทียบข้ามคนไม่ได้ · เลข 0.12 ในบทพูดคือเส้นแบ่งนี้</td></tr>
+        <tr><td class="q">Rhythm Entropy</td>
+            <td><b>ความเดายากของจังหวะ</b> — ถ้ารู้จังหวะที่ผ่านมาแล้วเดาครั้งต่อไปได้ง่าย ค่าจะต่ำ · ถ้าเดาไม่ได้เลยแบบไร้แบบแผน ค่าจะสูง ซึ่งเข้าได้กับ AF</td></tr>
+        <tr><td class="q">Poincar&eacute; plot</td>
+            <td><b>กราฟจับคู่จังหวะ</b> — เอาช่วงห่าง &ldquo;ครั้งนี้&rdquo; เป็นแกนนอน &ldquo;ครั้งถัดไป&rdquo; เป็นแกนตั้ง · <b>จุดกระจุกเป็นก้อน = สม่ำเสมอ · กระจายเป็นพัด = รวน</b> · เป็นเครื่องมือมาตรฐานทางคลินิก</td></tr>
+        <tr><td class="q">SD1 / SD2</td>
+            <td>ตัวเลขสรุปรูปร่างของก้อนจุดในกราฟข้างบน · <b>SD1 = ความกว้างของก้อน (ความรวนระยะสั้น)</b> · <b>SD2 = ความยาวของก้อน (ความรวนระยะยาว)</b> · AF มักสูงทั้งคู่</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band">
+  <h2>อภิธานศัพท์ 4 — ศัพท์ฝั่ง AI</h2>
+  <div class="tablewrap">
+    <table class="dt">
+      <thead><tr><th>ศัพท์บนหน้าจอ</th><th>แปลง่ายๆ</th></tr></thead>
+      <tbody>
+        <tr><td class="q">Window / หน้าต่าง</td>
+            <td><b>ท่อนสัญญาณยาว 10 วินาที</b> — ระบบไม่ได้ดูทีเดียว 5 นาที แต่ซอยเป็นท่อนแล้วตัดสินทีละท่อน จะได้เห็นว่าอาการเกิดตลอดหรือเกิดเป็นช่วง</td></tr>
+        <tr><td class="q">Probability / ความน่าจะเป็น</td>
+            <td><b>คะแนนความเป็นไปได้ของแต่ละภาวะ</b> ไม่ใช่คำตอบตายตัว · ระบบให้คะแนนครบทั้ง 4 ภาวะเสมอ แล้วเลือกตัวที่สูงสุดเป็นผลหลัก</td></tr>
+        <tr><td class="q">Raw</td><td><b>ค่าดิบที่โมเดลพ่นออกมา</b> ก่อนผ่านการปรับใดๆ</td></tr>
+        <tr><td class="q">Calibrated<br><span style="font-weight:400;color:var(--muted)">Calibration</span></td>
+            <td><b>ค่าหลังดัดความมั่นใจให้ตรงความจริง</b> — AI มีนิสัยมั่นใจเกินตัว บอก 95 แต่ถูกจริง 70 การ calibrate คือดัดตัวเลขให้สะท้อนความถูกต้องจริง · <b>ค่าที่ระบบใช้ตัดสินคือค่านี้เสมอ</b></td></tr>
+        <tr><td class="q">Confidence<br><span style="font-weight:400;color:var(--muted)">คะแนนของผลหลัก</span></td>
+            <td><b>คะแนนของคำตอบที่ชนะ</b> · <b>ไม่ใช่ความแม่นยำของระบบ</b> — ความแม่นยำเป็นค่าของทั้งชุดข้อมูล ส่วนตัวนี้เป็นของเคสนี้เคสเดียว</td></tr>
+        <tr><td class="q">Margin</td>
+            <td><b>คำตอบที่หนึ่งนำที่สองอยู่เท่าไหร่</b> · นำห่าง = คำตอบเด็ดขาด · นำนิดเดียว = ก้ำกึ่ง ควรดูหลักฐานอื่นประกอบ</td></tr>
+        <tr><td class="q">Uncertainty</td>
+            <td><b>ความลังเลของโมเดลต่อคำตอบนี้</b> · บนหน้าจอเราเขียนกำกับว่า <b>เป็นแค่ตัวเตือน ไม่มีอำนาจปฏิเสธผล</b></td></tr>
+        <tr><td class="q">Consistency</td>
+            <td><b>ผลของแต่ละท่อนสอดคล้องกันแค่ไหน</b> — ถ้าทุกท่อนตอบตรงกันหมด ค่าจะสูง ถ้าตอบกระจัดกระจาย ค่าจะต่ำ</td></tr>
+        <tr><td class="q">Fusion / Late Fusion</td>
+            <td><b>การรวมหลักฐานสองด้าน</b> — เอาผลจากโมเดลที่ดู &ldquo;จังหวะ&rdquo; กับโมเดลที่ดู &ldquo;รูปคลื่น&rdquo; มารวมกัน แล้วให้โมเดลตัวที่สามตัดสินขั้นสุดท้าย</td></tr>
+        <tr><td class="q">4-D / 16-D / 20-D</td>
+            <td><b>จำนวนตัวเลขที่ป้อนเข้าโมเดล</b> — จังหวะให้มา 4 ตัว รูปคลื่นให้มา 16 ตัว รวมเป็น 20 ตัว · &ldquo;มิติ&rdquo; ในที่นี้แปลว่า &ldquo;ช่องข้อมูล&rdquo; เฉยๆ ไม่ได้ลึกลับ</td></tr>
+        <tr><td class="q">Ablation</td>
+            <td><b>การวัดความสำคัญด้วยการปิดข้อมูลทิ้ง</b> — ลองเอาข้อมูลด้านหนึ่งออกแล้วดูว่าคะแนนตกลงแค่ไหน ตกแรง = ด้านนั้นสำคัญ · เหมือนถอดล้อรถทีละล้อเพื่อดูว่าล้อไหนขาดไม่ได้</td></tr>
+        <tr><td class="q">Prior</td>
+            <td><b>ค่าตั้งต้นที่ใช้แทนเมื่อวัดจริงไม่ได้</b> · ถ้าป้ายขึ้นคำนี้แทนคำว่า measured แปลว่าเลขนั้น<b>ไม่ได้วัดจากเคสนี้</b> อย่าไปอ้างอิงมาก</td></tr>
+        <tr><td class="q">Preprocessing</td>
+            <td><b>การเตรียมสัญญาณก่อนเข้าโมเดล</b> — กรองคลื่นรบกวน ปรับสเกล และจัดรูปแบบให้เหมือนกันทุกเคส เพื่อให้โมเดลเทียบกันได้</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band">
+  <h2>อภิธานศัพท์ 5 — คุณภาพสัญญาณและความปลอดภัย</h2>
+  <div class="tablewrap">
+    <table class="dt">
+      <thead><tr><th>ศัพท์บนหน้าจอ</th><th>แปลง่ายๆ</th></tr></thead>
+      <tbody>
+        <tr><td class="q">SQI<br><span style="font-weight:400;color:var(--muted)">Signal Quality Index</span></td>
+            <td><b>คะแนนคุณภาพสัญญาณ</b> ที่แอปมือถือประเมินไว้ตั้งแต่ตอนวัด · ต่ำแปลว่าสัญญาณมีคลื่นรบกวนเยอะ เช่น สายคาดหลวม คนไข้ขยับ หรือขั้วไม่แนบผิว</td></tr>
+        <tr><td class="q">Flatline</td>
+            <td><b>สัญญาณแบนราบ</b> — กราฟเกือบเป็นเส้นตรง มักแปลว่าเซนเซอร์หลุดหรือไม่ได้แตะผิวหนัง ไม่ใช่ว่าหัวใจหยุดเต้น</td></tr>
+        <tr><td class="q">Morphology stability</td>
+            <td><b>ความนิ่งของรูปคลื่น</b> — การเต้นแต่ละครั้งหน้าตาเหมือนกันแค่ไหน · ถ้าเปลี่ยนรูปมั่วทุกครั้ง มักแปลว่าเป็นคลื่นรบกวน ไม่ใช่สัญญาณหัวใจจริง</td></tr>
+        <tr><td class="q">Safety Gate</td>
+            <td><b>ด่านตรวจคุณภาพก่อนยอมให้ AI ตอบ</b> — มี 4 ด่าน เป็นกฎตายตัว ตกด่านใดด่านหนึ่งคือไม่ให้ตอบ · <b>AI ไม่มีสิทธิ์ข้ามด่านนี้</b></td></tr>
+        <tr><td class="q">Signal Quality:<br>Excellent / Good / Poor / Bad</td>
+            <td>ระดับคุณภาพสัญญาณแบบอ่านง่าย: <b>ดีเยี่ยม / ดี / รบกวนสูง / ใช้ไม่ได้</b></td></tr>
+        <tr><td class="q">125 Hz</td>
+            <td><b>เก็บค่าสัญญาณ 125 ครั้งต่อวินาที</b> — ยิ่งถี่ยิ่งเห็นรายละเอียดคลื่นชัด</td></tr>
+        <tr><td class="q">Movesense</td>
+            <td><b>อุปกรณ์วัดคลื่นหัวใจแบบสายคาดอก</b> ที่ผู้ป่วยใส่ตอนวัด ส่งข้อมูลเข้าแอปมือถือ</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band">
+  <h2>อภิธานศัพท์ 6 — การตรวจสอบย้อนกลับ</h2>
+  <div class="tablewrap">
+    <table class="dt">
+      <thead><tr><th>ศัพท์บนหน้าจอ</th><th>แปลง่ายๆ</th></tr></thead>
+      <tbody>
+        <tr><td class="q">Model version</td><td><b>รุ่นของโมเดลที่ผลิตผลใบนี้</b> — เหมือนเลขรุ่นของยา ต้องรู้ว่าใช้รุ่นไหนตรวจ</td></tr>
+        <tr><td class="q">Decision contract</td>
+            <td><b>กติกาการตัดสินที่ตรึงไว้เป็นลายลักษณ์อักษร</b> — เช่นกติกาว่าต้องเลือกคำตอบเดียวจากค่าสูงสุด เพื่อไม่ให้ใครแอบเปลี่ยนวิธีตัดสินภายหลัง</td></tr>
+        <tr><td class="q">Artifact SHA-256</td>
+            <td><b>ลายนิ้วมือของไฟล์โมเดล</b> — ถ้าไฟล์ถูกแก้แม้แต่นิดเดียว รหัสนี้เปลี่ยนทันที ใช้พิสูจน์ว่าผลใบนี้ออกจากโมเดลตัวไหนแน่</td></tr>
+        <tr><td class="q">Session</td><td><b>การตรวจวัดหนึ่งครั้ง</b> — ผู้ป่วยใส่อุปกรณ์วัด 5 นาที ได้หนึ่งเซสชัน</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band">
+  <h2>คำถามเจาะหน้านี้</h2>
+  <div class="tablewrap">
+    <table class="dt">
+      <thead><tr><th>คำถาม</th><th>คำตอบ</th></tr></thead>
+      <tbody>
+        <tr><td class="q">เลขสัดส่วนจังหวะกับรูปคลื่น วัดมายังไง</td>
+            <td>รันโมเดลตัวรวมสามรอบบนข้อมูลจริงของเซสชันนั้นครับ รอบเต็ม รอบปิดฝั่งจังหวะ รอบปิดฝั่งรูปคลื่น แล้วดูว่าความน่าจะเป็นของคลาสที่ชนะร่วงลงเท่าไหร่ในแต่ละรอบ เอาสองค่านั้นมาเทียบสัดส่วนกัน ส่วนค่าระดับเซสชันคือค่าเฉลี่ยของทุกหน้าต่าง</td></tr>
+        <tr><td class="q">ทำไมค่าความลังเลสูงแล้วไม่ปฏิเสธผล</td>
+            <td>เพราะสัญญาของเรากำหนดไว้ว่ามีแค่สี่ด่านคุณภาพสัญญาณที่ปฏิเสธได้ครับ ถ้าแอบเพิ่มเงื่อนไข สัญญากับพฤติกรรมจริงจะไม่ตรงกัน เราจึงแสดงเป็นตัวเตือนแทน และเขียนกำกับบนหน้าจอเลยว่าไม่ใช่ด่าน</td></tr>
+        <tr><td class="q">ค่าห่าง 0.35 เอาเกณฑ์มาจากไหน</td>
+            <td>เป็นเกณฑ์เชิงปฏิบัติสำหรับการเตือนหมอครับ ไม่ใช่เกณฑ์ตัดสินผล ผลยังตัดสินด้วยค่าสูงสุดตามปกติ ค่านี้ทำหน้าที่เดียวคือบอกว่าคำตอบนี้ห่างจากอันดับสองน้อยผิดปกติ ควรดูหลักฐานประกอบ</td></tr>
+        <tr><td class="q">ถ้าเซสชันเก่าไม่มีข้อมูลบางอย่างจะเป็นยังไง</td>
+            <td>ส่วนที่คำนวณไม่ได้จะขึ้นข้อความว่าไม่มีข้อมูลครับ ไม่ใช่วาดกราฟเปล่าหรือเดาค่าให้ เช่นเซสชันที่ไม่มีรายการเต้นเก็บไว้ กราฟ Poincar&eacute; จะขึ้นว่าไม่มีข้อมูล และด่านที่ตรวจย้อนหลังไม่ได้จะขึ้นว่าไม่ได้บันทึก</td></tr>
+        <tr><td class="q">ข้อมูลนี้ของจริงหรือ demo</td>
+            <td>ของจริงครับ วัดจากอุปกรณ์ผ่านแอปมือถือ เก็บอยู่บนระบบจริง ถ้าอยากตรวจสอบ กดดูรายการเต้นทีละครั้งได้เลย เป็นค่าที่อยู่ในฐานข้อมูลจริง</td></tr>
+        <tr><td class="q">หมอจะเชื่อได้ยังไงว่าไม่ใช่กล่องดำ</td>
+            <td>กดโชว์สดตรง Decision Trace ครับ ทุกขั้นมีตัวเลขจริงกำกับ และการ์ดเตือนทุกใบกดกระโดดไปดูคลื่นดิบตรงจุดนั้นได้</td></tr>
+        <tr><td class="q">ระบบนี้ใช้แทนหมอได้ไหม</td>
+            <td>ไม่ได้ครับ และเราเขียนไว้บนหน้าจอเลยว่าเป็นต้นแบบเชิงวิจัย ไม่ใช่เครื่องมือแพทย์ที่ผ่านการรับรอง</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band">
+  <h2>ประโยคที่ห้ามพูด</h2>
+  <div class="tablewrap">
+    <table class="dt">
+      <thead><tr><th>อย่าพูด</th><th>พูดแบบนี้แทน</th></tr></thead>
+      <tbody>
+        <tr><td class="q"><span class="no">&times;</span> ระบบวินิจฉัยว่าเป็น AF</td><td><span class="yes">&check;</span> ระบบ<b>ประเมิน</b>ว่าสอดคล้องกับ AF โดยมีหลักฐานคือ&hellip;</td></tr>
+        <tr><td class="q"><span class="no">&times;</span> แม่นยำ 86%</td><td><span class="yes">&check;</span> อันนี้คือความน่าจะเป็นของผลหลักหลังปรับความมั่นใจแล้ว</td></tr>
+        <tr><td class="q"><span class="no">&times;</span> ใช้แทนหมอได้</td><td><span class="yes">&check;</span> เป็นเครื่องมือช่วยตัดสินใจ หมอเป็นคนตัดสินเสมอ</td></tr>
+        <tr><td class="q"><span class="no">&times;</span> AI ไม่มีทางผิด</td><td><span class="yes">&check;</span> AI บอกเองได้ว่าตรงไหนไม่มั่นใจ นั่นคือจุดที่หมอต้องเข้ามาดู</td></tr>
+        <tr><td class="q"><span class="no">&times;</span> เดี๋ยวผมรีเฟรชหน้าใหม่นะครับ</td><td><span class="yes">&check;</span> สลับแท็บที่เปิดค้างไว้แทน อย่าเสี่ยงโหลดใหม่กลางเวที</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  SmartHeart Care &middot; บทเดโมหน้า Clinical AI Assessment &middot; ตัวเลขในภาพจำลองเป็นตัวอย่างประกอบ อ่านค่าจริงจากหน้าจอเสมอ
+</footer>
+
+</div>

@@ -17,6 +17,7 @@ class SessionDetailScreen extends StatefulWidget {
 }
 
 class _SessionDetailScreenState extends State<SessionDetailScreen> {
+  // ignore: unused_field  // kept for the hidden Health Note section
   bool _isEditingNote = false;
   final TextEditingController _noteController = TextEditingController();
   SessionModel? _currentSession;
@@ -354,31 +355,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
             // [REMOVED] HRV Analysis Section as per request
 
 
-            // [NEW] Health Note Section (Only for Good Sessions)
-            if (result == 'Good' || result == 'Normal' || result == 'Excellent') ...[
-              Text(
-                "Health Note",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey.shade800,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.blue.shade100),
-                ),
-                child: _isEditingNote
-                    ? _buildNoteEditMode()
-                    : _buildNoteDisplayMode(session),
-              ),
-              const SizedBox(height: 32),
-            ],
+            // Health Note section is hidden in this release. The local store,
+            // repository and provider methods are kept intact so the feature can
+            // be re-enabled once the app-to-cloud sync for notes is built.
 
             // ECG Playback / Recorded Signal
             Text(
@@ -507,6 +486,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     );
   }
 
+  // ignore: unused_element  // kept for the hidden Health Note section
   Widget _buildNoteDisplayMode(SessionModel session) {
     final currentNote = session.healthNote;
     final hasNote = currentNote != null && currentNote.isNotEmpty;
@@ -579,6 +559,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     );
   }
 
+  // ignore: unused_element  // kept for the hidden Health Note section
   Widget _buildNoteEditMode() {
     return Column(
       children: [
