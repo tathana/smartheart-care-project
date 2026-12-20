@@ -18,9 +18,9 @@ logger = logging.getLogger(__name__)
 
 class InferenceService:
     """
-    AI Pipeline Orchestrator (Skeleton).
-    Currently uses Fake AI Probabilities to prove the data flow.
-    Focus is on orchestration, not model correctness.
+    AI Pipeline Orchestrator.
+    Runs the real Hybrid AI Engine (CNN-LSTM rhythm model + ResNet1D morphology
+    model + Late Fusion) end to end; see smartheart_hybrid_engine_v1/.
     """
 
     @staticmethod
