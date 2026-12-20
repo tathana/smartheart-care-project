@@ -23,4 +23,15 @@ services:
         sync: false  # set manually once the dashboard URL is known (Phase 3)
       - key: ENABLE_LLM_EXPLANATION
         value: "false"
+      # PyTorch's BLAS/OpenMP thread pools allocate memory per thread even
+      # on a single-core instance; capping them to 1 cuts baseline RSS
+      # significantly on the free tier's 512MB limit.
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: NUMEXPR_NUM_THREADS
+        value: "1"
     healthCheckPath: /

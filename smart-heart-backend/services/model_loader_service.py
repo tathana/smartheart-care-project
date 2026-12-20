@@ -6,6 +6,11 @@ import yaml
 
 logger = logging.getLogger(__name__)
 
+# Cap PyTorch's intra-op thread pool: on a single-CPU, memory-constrained
+# instance (e.g. Render's free tier), each extra thread's BLAS buffers add to
+# baseline RSS for no speed benefit, since there's no spare core to use.
+torch.set_num_threads(1)
+
 class ModelLoaderService:
     """
     STEP D2: AI Model Integration
