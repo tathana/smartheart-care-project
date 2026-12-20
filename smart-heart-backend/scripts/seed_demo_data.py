@@ -11,11 +11,16 @@ runs the real inference pipeline (InferenceService.process_session) on it,
 exactly as a live upload would. Whatever the model predicts is what gets
 stored — this script only chooses *which real signal* to feed it.
 
-Usage (run inside the backend environment, with DATABASE_URL pointing at
-the target DB and the research dataset available at RESEARCH_DATA_ROOT):
+The exact 1000-sample (10s @ 100Hz) windows are bundled in
+scripts/seed_fixtures/{fixture_id}.npy, pre-extracted from the full
+records so this script has no dependency on the original research data
+drive and can run anywhere (including Render) as long as DATABASE_URL
+is set:
 
-    RESEARCH_DATA_ROOT="D:/Capstone Project/SmartHeart_Probabilistic_AI/data/processed_100hz" \
     python scripts/seed_demo_data.py
+
+Set RESEARCH_DATA_ROOT to re-slice from the original full records
+instead (only useful on a machine that still has that research dataset).
 """
 import json
 import os
@@ -33,10 +38,8 @@ from services.storage_service import StorageService
 from services.inference_service import InferenceService
 from services.security import get_password_hash
 
-RESEARCH_DATA_ROOT = os.getenv(
-    "RESEARCH_DATA_ROOT",
-    "D:/Capstone Project/SmartHeart_Probabilistic_AI/data/processed_100hz",
-)
+RESEARCH_DATA_ROOT = os.getenv("RESEARCH_DATA_ROOT")  # optional: only needed to re-slice from raw records
+BUNDLED_FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "seed_fixtures")
 WINDOW_SAMPLES = 1000  # 10s @ 100Hz
 
 # From tests/fixtures/ai/fixture_manifest.json — real labeled windows from
@@ -77,12 +80,18 @@ DEMO_DEVICE_ID = "demo_device_001"
 
 
 def load_window(fixture: dict) -> np.ndarray:
+    bundled_path = os.path.join(BUNDLED_FIXTURES_DIR, f"{fixture['fixture_id']}.npy")
+    if os.path.exists(bundled_path):
+        return np.load(bundled_path).astype(np.float32)
+
+    if not RESEARCH_DATA_ROOT:
+        raise FileNotFoundError(
+            f"No bundled fixture at {bundled_path} and RESEARCH_DATA_ROOT is not set "
+            "to re-slice it from the original research dataset."
+        )
     path = os.path.join(RESEARCH_DATA_ROOT, fixture["folder"], f"{fixture['record_id']}.npy")
     full = np.load(path).astype(np.float32)
     start = fixture["start_sample_100hz"]
-    if start is None:
-        # fall back to a safe middle slice if an exact offset wasn't captured
-        start = max(0, len(full) // 2)
     end = start + WINDOW_SAMPLES
     if end > len(full):
         start, end = len(full) - WINDOW_SAMPLES, len(full)
