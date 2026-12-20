@@ -447,14 +447,13 @@ class AnalysisService:
             from scipy.special import expit
             import torch
 
+            # Reuse the fusion model only if some earlier request in this worker
+            # already loaded it (e.g. a real inference). Never load it here: this
+            # is a read path (viewing a past session), and pulling in the full
+            # rhythm+fusion model stack just for this optional attribution is not
+            # worth the memory spike on constrained instances. Falls back to the
+            # defaults above when nothing is loaded yet.
             loader = ModelLoaderService.get_instance()
-            if loader.fusion_model is None:
-                # Lazily load once per process (e.g. viewing an old session before
-                # any inference has run in this worker). Same paths inference uses.
-                loader.load_model(
-                    "smartheart_hybrid_engine_v1/cnn_lstm/config.yaml",
-                    "smartheart_hybrid_engine_v1/cnn_lstm/weights.pt",
-                )
             if loader.fusion_model is not None and len(rhythm_features) == 4 and len(morph_features) == 16:
                 full_vec = np.asarray(list(rhythm_features) + list(morph_features), dtype=np.float32)
 
