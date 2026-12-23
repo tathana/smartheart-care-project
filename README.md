@@ -13,6 +13,18 @@ decision support.
 
 ---
 
+## 🔴 Live Demo
+
+A free-tier demo is running at **[smartheart-care-project.onrender.com](https://smartheart-care-project.onrender.com)**.
+
+- **Login**: `demo.doctor@smartheart.local` / `A2FRT5z058QPPA`
+- **Mobile app demo video** (BLE + real-time ECG streaming): [Google Drive](https://drive.google.com/file/d/1skWfWGVnSSDNjIRi8kSBjG0i2AAC69Qy/view?usp=sharing)
+
+> The demo account uses synthetic test data only — no real patient data. The system is still
+> under active development and was designed with PDPA data-handling principles in mind.
+
+---
+
 ## Why this project
 
 Thailand entered a "complete aging society" in 2024 (20%+ of the population aged 60+), and
@@ -81,7 +93,8 @@ Full technical write-ups: [`smart-heart-backend/SERVICES_EXPLAINED.md`](smart-he
 **Mobile**: Flutter (Dart), BLE · **Backend**: Python, FastAPI, SQLAlchemy, PyTorch ·
 **Database**: PostgreSQL 15 + TimescaleDB · **Dashboard**: React, Vite ·
 **AI/GenAI**: CNN-LSTM, ResNet1D, scikit-learn, Google Gemini (optional LLM explanation) ·
-**Infra**: Docker Compose, Nginx (reverse proxy + TLS), Google Cloud Platform (Compute Engine)
+**Infra**: Docker Compose, Nginx (reverse proxy + TLS), Google Cloud Platform (Compute Engine),
+Render (current live demo)
 
 ---
 
